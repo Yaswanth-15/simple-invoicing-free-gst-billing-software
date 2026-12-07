@@ -2034,11 +2034,29 @@ def _build_tax_ledger_pdf_html(
         </tr>"""
 
     a5_style = f"<style>{_A5_PLAIN_REPORT_CSS}{_A5_TAX_LEDGER_CSS}</style>" if paper == "a5" else ""
+    a4_style = """
+    @page { size: A4 landscape; margin: 12mm; }
+    body { margin: 0; font-size: 9px; }
+    table { table-layout: fixed; }
+    th, td { padding: 4px 5px; font-size: 8px; overflow-wrap: anywhere; }
+    th:nth-child(1), td:nth-child(1) { width: 7%; }
+    th:nth-child(2), td:nth-child(2) { width: 10%; }
+    th:nth-child(3), td:nth-child(3) { width: 7%; }
+    th:nth-child(4), td:nth-child(4) { width: 8%; }
+    th:nth-child(5), td:nth-child(5) { width: 17%; }
+    th:nth-child(6), td:nth-child(6) { width: 13%; }
+    th:nth-child(7), td:nth-child(7) { width: 5%; }
+    th:nth-child(8), td:nth-child(8) { width: 9%; }
+    th:nth-child(9), td:nth-child(9),
+    th:nth-child(10), td:nth-child(10),
+    th:nth-child(11), td:nth-child(11) { width: 8%; }
+    """ if paper == "a4" else ""
 
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <style>
     {page_css(paper) if paper == "a5" else ""}
+    {a4_style}
     body {{ font-family: Arial, sans-serif; font-size: 11px; margin: 24px; }}
     h1 {{ font-size: 18px; margin-bottom: 4px; }}
     .meta {{ color: #555; margin-bottom: 16px; }}
