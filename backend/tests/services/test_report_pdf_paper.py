@@ -142,7 +142,8 @@ def _walk(box):
 
 def _expected_mm(report: str, paper: str) -> tuple[float, float]:
     width, height = SIZES_MM[paper]
-    return (height, width) if report in {"gstr3b", "tax_ledger"} and paper == "a4" else (width, height)
+    landscape = report == "gstr3b" or (report == "tax_ledger" and paper == "a4")
+    return (height, width) if landscape else (width, height)
 
 
 def _assert_page_size(document, expected_mm: tuple[float, float]) -> None:
@@ -178,7 +179,6 @@ def test_a5_content_stays_inside_the_page(report):
 @pytest.mark.parametrize("report", sorted(BUILDERS))
 def test_a4_carries_no_a5_styles(report):
     assert "A5" not in BUILDERS[report]("a4")
-
 
 
 def test_a4_tax_ledger_uses_landscape_and_keeps_all_columns_inside():
