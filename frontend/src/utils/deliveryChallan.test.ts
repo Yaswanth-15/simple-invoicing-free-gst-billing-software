@@ -10,6 +10,7 @@ import {
   challanCancelledMessage,
   challanFormView,
   challanLineTaxable,
+  challanLineTaxText,
   challanPdfFileName,
   challanProducts,
   challanSavedMessage,
@@ -113,6 +114,27 @@ describe('line values', () => {
     expect(challanLineTaxable({ quantity: '3', unitPrice: '10.5' }, { price: 99 })).toBe(31.5);
     expect(challanLineTaxable({ quantity: '3', unitPrice: '' }, { price: 4 })).toBe(12);
     expect(challanLineTaxable({ quantity: 'abc', unitPrice: '5' }, undefined)).toBe(0);
+  });
+  it('shows saved HSN and GST while the saved product stays on an edited line', () => {
+    const savedLine = {
+      id: 1,
+      productId: '9',
+      quantity: '2',
+      unitPrice: '10',
+      description: '',
+      savedProductId: '9',
+      savedHsn: '1006',
+      savedGstRate: 18,
+    };
+    const changedCatalogueProduct = { hsn_sac: '8516', gst_rate: 5 };
+
+    expect(challanLineTaxText(savedLine, changedCatalogueProduct)).toBe('HSN 1006 · GST 18%');
+    expect(challanLineTaxText({ ...savedLine, productId: '9' }, changedCatalogueProduct)).toBe('HSN 1006 · GST 18%');
+    expect(challanLineTaxText({ ...savedLine, productId: '4' }, { hsn_sac: '4820', gst_rate: 12 }))
+      .toBe('HSN 4820 · GST 12%');
+    expect(challanLineTaxText({ productId: '4' }, { hsn_sac: null, gst_rate: 5 }))
+      .toBe('HSN — · GST 5%');
+    expect(challanLineTaxText({ productId: '' }, undefined)).toBe('HSN — · GST —');
   });
   it('rounds a fractional quantity to the paisa', () => {
     expect(challanLineTaxable({ quantity: '0.333', unitPrice: '10' }, undefined)).toBe(3.33);
