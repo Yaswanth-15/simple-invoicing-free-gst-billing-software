@@ -17,34 +17,7 @@ import {
 
 // ── Types matching the backend schemas ──
 
-export type EwayBillValidationError = {
-  field: string;
-  message: string;
-  product_name?: string | null;
-};
-
-/** A missing-HSN item links to the Catalogue search for that exact product. */
-export function EwayBillValidationMessage({
-  error,
-  onClose,
-}: {
-  error: EwayBillValidationError;
-  onClose: () => void;
-}) {
-  if (!error.product_name) return <>{error.message}</>;
-  return (
-    <>
-      {error.product_name} has no HSN code. Add it in{' '}
-      <Link
-        to={`/catalogue?q=${encodeURIComponent(error.product_name)}`}
-        className="link-button link-button--tap"
-        onClick={onClose}
-      >
-        Catalogue
-      </Link>
-    </>
-  );
-}
+import { EwayBillValidationMessage, type EwayBillValidationError } from './EwayBillValidationMessage';
 
 type EwayBillFormData = {
   seller_gstin: string;
