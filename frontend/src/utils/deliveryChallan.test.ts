@@ -224,8 +224,8 @@ describe('challanToFormState', () => {
     challan_date: '2026-11-10', ledger_id: 3, place_of_supply: '29', shipping_address: 'Plot 4',
     shipping_address_label: 'Site', shipping_address_id: 8, reference_notes: 'Fragile', terms_text: null,
     items: [
-      { id: 1, product_id: 9, quantity: 2.5, unit_price: 10, description: null },
-      { id: 2, product_id: 4, quantity: 1, unit_price: 3, description: 'x' },
+      { id: 1, product_id: 9, quantity: 2.5, unit_price: 10, hsn_sac: '1006', gst_rate: 18, description: null },
+      { id: 2, product_id: 4, quantity: 1, unit_price: 3, hsn_sac: '4820', gst_rate: 12, description: 'x' },
     ],
   } as unknown as DeliveryChallan;
 
@@ -236,8 +236,8 @@ describe('challanToFormState', () => {
       shippingSameAsBilling: false, shippingSelection: '8', referenceNotes: 'Fragile', termsText: '',
     });
     expect(state.items).toEqual([
-      { id: 1, productId: '9', quantity: '2.5', unitPrice: '10', description: '' },
-      { id: 2, productId: '4', quantity: '1', unitPrice: '3', description: 'x' },
+      { id: 1, productId: '9', quantity: '2.5', unitPrice: '10', description: '', savedProductId: '9', savedHsn: '1006', savedGstRate: 18 },
+      { id: 2, productId: '4', quantity: '1', unitPrice: '3', description: 'x', savedProductId: '4', savedHsn: '4820', savedGstRate: 12 },
     ]);
   });
   it('round-trips through the payload', () => {
