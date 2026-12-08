@@ -947,7 +947,7 @@ def update_invoice(
         _enrich_items_with_product_names([invoice], db, active_company.id)
         _enrich_items_with_serials([invoice], db)
         result = _to_invoice_out(invoice, payment_summary=summary)
-        result.warnings = warnings + processor.purchase_gst_warnings(invoice, active_company)
+        result.warnings = warnings + processor.purchase_gst_warnings(db, invoice, active_company)
     except HTTPException:
         db.rollback()
         raise
