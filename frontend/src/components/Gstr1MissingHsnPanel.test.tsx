@@ -56,6 +56,28 @@ describe('Gstr1MissingHsnPanel', () => {
     expect(expanded).toContain('Show fewer items');
   });
 
+  test('shows at most six bill numbers and states how many more', () => {
+    const longBillList = item(8);
+    longBillList.invoiceNumbers = Array.from({ length: 10 }, (_, index) => `INV-2026-${String(index + 1).padStart(3, '0')}`);
+    const html = render([longBillList]);
+
+    expect(html).toContain('INV-2026-001, INV-2026-002, INV-2026-003, INV-2026-004, INV-2026-005, INV-2026-006 and 4 more');
+    expect(html).not.toContain('INV-2026-007');
+  });
+
+  test('shows productless descriptions without a dead Catalogue link', () => {
+    const productless: MissingHsnExportItem = {
+      key: 'name:custom description',
+      productId: null,
+      itemName: 'Custom description',
+      invoiceNumbers: ['INV-2026-001'],
+    };
+    const html = render([productless]);
+
+    expect(html).toContain('Custom description');
+    expect(html).not.toContain('/catalogue?product_id=');
+  });
+
   test('keeps the full long name in title and accessible name while clipping visual text', () => {
     const longName = 'A very long industrial component name (special boxed production series)';
     const html = render([item(9, longName)]);
