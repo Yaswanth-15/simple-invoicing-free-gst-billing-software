@@ -204,6 +204,7 @@ export default function Gstr1FilingPage() {
         } catch {
           // If Validate is unavailable, preserve the original export refusal.
         }
+        if (id !== requestId.current) return;
       }
 
       setMissingHsnItems(null);
