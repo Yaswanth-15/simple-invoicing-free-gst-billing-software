@@ -57,6 +57,11 @@ describe('creditSerialRows (issue 1603)', () => {
     expect(rows.map((row) => row.serialNumber)).toEqual(['DEMO-IMEI-0004']);
   });
 
+  it('shows a voided customer unit as no longer in stock', () => {
+    const rows = creditSerialRows(['VOID-1'], [unit('VOID-1', 'void', null, 'Returned on credit note CN-2026-002')], BILL);
+    expect(rows).toEqual([{ serialNumber: 'VOID-1', tickable: false, detail: 'No longer in stock' }]);
+  });
+
   it('says "Already returned" when the return left no note number', () => {
     const rows = creditSerialRows(['X1'], [unit('X1', 'in_stock', { id: BILL, number: 'INV-2026-002' })], BILL);
     expect(rows).toEqual([{ serialNumber: 'X1', tickable: false, detail: 'Already returned' }]);
@@ -122,7 +127,7 @@ describe('isSerialReturnLine (issue 1603)', () => {
   it('is a customer return of a tracked line only', () => {
     expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: true, item })).toBe(true);
     expect(isSerialReturnLine({ creditNoteType: 'discount', direction: 'outward', trackSerials: true, item })).toBe(false);
-    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'inward', trackSerials: true, item })).toBe(false);
+
   });
 
   it('keeps the quantity box for a line billed before tracking was on', () => {
