@@ -17,10 +17,34 @@ import {
 
 // ── Types matching the backend schemas ──
 
-type EwayBillValidationError = {
+export type EwayBillValidationError = {
   field: string;
   message: string;
+  product_name?: string | null;
 };
+
+/** A missing-HSN item links to the Catalogue search for that exact product. */
+export function EwayBillValidationMessage({
+  error,
+  onClose,
+}: {
+  error: EwayBillValidationError;
+  onClose: () => void;
+}) {
+  if (!error.product_name) return <>{error.message}</>;
+  return (
+    <>
+      {error.product_name} has no HSN code. Add it in{' '}
+      <Link
+        to={`/catalogue?q=${encodeURIComponent(error.product_name)}`}
+        className="link-button link-button--tap"
+        onClick={onClose}
+      >
+        Catalogue
+      </Link>
+    </>
+  );
+}
 
 type EwayBillFormData = {
   seller_gstin: string;
@@ -422,7 +446,7 @@ export default function EwayBillModal({ invoice, challan, onClose }: Props) {
           <div role="alert" style={{ background: 'rgb(var(--rgb-danger) / 0.1)', border: '1px solid rgb(var(--rgb-danger) / 0.3)', borderRadius: '16px', padding: '16px', marginBottom: '20px' }}>
             <p style={{ color: 'var(--danger)', fontWeight: 700, marginBottom: '8px' }}>⚠️ Issues to fix</p>
             <ul style={{ margin: 0, paddingLeft: '20px', color: 'var(--muted)', fontSize: '0.9rem' }}>
-              {errors.map((e, i) => <li key={i}>{e.message}</li>)}
+              {errors.map((e, i) => <li key={i}><EwayBillValidationMessage error={e} onClose={onClose} /></li>)}
             </ul>
           </div>
         )}
