@@ -10,9 +10,9 @@ import DateRangePresets from '../components/DateRangePresets';
 import Gstr1HsnSummary from '../components/Gstr1HsnSummary';
 import { useFY } from '../context/FYContext';
 import type { CompanyProfile, Gstr1Summary, Gstr1ValidationError, Gstr1ValidationResult } from '../types/api';
-import formatCurrency from '../utils/formatting';
+import formatCurrency, { formatDate } from '../utils/formatting';
 import { defaultFilingPeriod } from '../utils/dateRanges';
-import { readGstr1Params, writeGstr1Params, type Gstr1Step } from '../utils/gstr1Url';
+import { isUsableGstr1Period, readGstr1Params, writeGstr1Params, type Gstr1Step } from '../utils/gstr1Url';
 import { zeroRateSalesNote } from '../utils/gstr1Notes';
 import { downloadErrorDisplay } from '../utils/gstr1Errors';
 import { worksheetPresets } from '../features/gstr3b/period';
@@ -23,12 +23,6 @@ const STEPS: { key: Gstr1Step; label: string }[] = [
   { key: 'validate', label: 'Validate' },
   { key: 'summary', label: 'Summary' },
 ];
-
-/** A period date written the way the From and To boxes show it in this browser. */
-function showDate(iso: string): string {
-  const [year, month, day] = iso.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { day: '2-digit', month: '2-digit', year: 'numeric' });
-}
 
 export default function Gstr1FilingPage() {
   const { activeFY } = useFY();
@@ -50,6 +44,7 @@ export default function Gstr1FilingPage() {
   const [checkFailed, setCheckFailed] = useState(false);
   const [downloading, setDownloading] = useState<'json' | 'csv' | 'pdf' | null>(null);
   const [error, setError] = useState('');
+  const [periodError, setPeriodError] = useState('');
   // An export refused for the company GSTIN: shown with a link to fix it, not as a toast.
   const [companyGstinError, setCompanyGstinError] = useState('');
   const [paper, setPaper, requestPaper] = usePaperChoice(true);
@@ -96,12 +91,18 @@ export default function Gstr1FilingPage() {
   // heading. It also goes back to step 1, in place (no new history entry).
   function changePeriod(next: { fromDate: string; toDate: string }) {
     periodEdited.current = true;
+    setPeriodError('');
     setDefaultPeriod(next);
     reset();
     setSearchParams(writeGstr1Params(next), { replace: true });
   }
 
   function goToStep(next: Gstr1Step) {
+    if (!isUsableGstr1Period(period)) {
+      setPeriodError('Choose a From date on or before the To date.');
+      return;
+    }
+    setPeriodError('');
     manualKey.current = `${next}|${period.fromDate}|${period.toDate}`;
     setSearchParams(writeGstr1Params({ ...period, step: next }));
   }
@@ -353,6 +354,8 @@ export default function Gstr1FilingPage() {
             className="input"
             type="date"
             value={period.fromDate}
+            aria-invalid={Boolean(periodError)}
+            aria-describedby={periodError ? 'gstr1-period-error' : undefined}
             onChange={(e) => changePeriod({ ...period, fromDate: e.target.value })}
           />
         </div>
@@ -363,11 +366,14 @@ export default function Gstr1FilingPage() {
             className="input"
             type="date"
             value={period.toDate}
+            aria-invalid={Boolean(periodError)}
+            aria-describedby={periodError ? 'gstr1-period-error' : undefined}
             onChange={(e) => changePeriod({ ...period, toDate: e.target.value })}
           />
         </div>
       </ScopeBar>
 
+      {periodError ? <p id="gstr1-period-error" className="form-error" role="alert">{periodError}</p> : null}
       {companyGstinError ? <CompanyGstinCallout message={companyGstinError} /> : null}
 
       {step === 'select-period' ? (
@@ -419,7 +425,7 @@ export default function Gstr1FilingPage() {
               </p>
             ) : (
               <div className="empty-state" role="status">
-                Checking your bills for {showDate(period.fromDate)} to {showDate(period.toDate)}…
+                Checking your bills for {formatDate(period.fromDate)} to {formatDate(period.toDate)}…
               </div>
             )}
           </article>
