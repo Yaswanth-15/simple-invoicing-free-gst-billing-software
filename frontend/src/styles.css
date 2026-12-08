@@ -3510,6 +3510,27 @@ a.invoice-row {
   gap: 4px;
 }
 
+.invoice-row__actions-group--restricted {
+  flex-wrap: wrap;
+}
+
+.invoice-row__actions-group--restricted > .table-subtext {
+  flex-basis: 100%;
+}
+
+@media (min-width: 721px) {
+  .invoice-row__actions-group--restricted {
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 180px;
+    text-align: right;
+  }
+
+  .invoice-row__actions-group--restricted > .table-subtext {
+    flex-basis: auto;
+  }
+}
+
 .invoice-row__aside {
   display: grid;
   justify-items: end;
