@@ -7,7 +7,7 @@ export type AvailableSerialFilters = {
   search?: string;
   page?: number;
   pageSize?: number;
-  /** Omit to get every unit except voided ones — what the warranty drawer wants. */
+  /** Omit to get in-stock units, null for every non-void unit, or void for sent-back history. */
   status?: SerialStatus | null;
 };
 
@@ -86,5 +86,14 @@ export async function fetchAllProductSerials(productId: number): Promise<Serial[
   for (let page = 2; page <= first.total_pages; page += 1) {
     units.push(...(await fetchAvailableSerials({ productId, status: null, page, pageSize })).items);
   }
+
+  // Supplier returns mark units void rather than deleting them. Include that
+  // history so the purchase bill can say which units went back to the supplier.
+  const voided = await fetchAvailableSerials({ productId, status: 'void', page: 1, pageSize });
+  units.push(...voided.items);
+  for (let page = 2; page <= voided.total_pages; page += 1) {
+    units.push(...(await fetchAvailableSerials({ productId, status: 'void', page, pageSize })).items);
+  }
+
   return units;
 }
