@@ -79,6 +79,9 @@ export function creditSerialRows(billSerials: string[], units: Serial[], invoice
         detail: `Now sold on ${unit.sales_invoice.invoice_number || `#${unit.sales_invoice.id}`}`,
       };
     }
+    if (unit.status === 'void') {
+      return { serialNumber, tickable: false, detail: 'No longer in stock' };
+    }
     const noteNumber = returnedOnNoteNumber(unit.note);
     return { serialNumber, tickable: false, detail: noteNumber ? `Returned on ${noteNumber}` : 'Already returned' };
   });
@@ -111,10 +114,11 @@ export function supplierSerialRows(
 
     if (unit.status === 'void' && unit.purchase_invoice?.id === invoiceId) {
       const noteNumber = supplierReturnNoteNumber(unit.note);
+      const sentBackButUnnumbered = (unit.note ?? '').startsWith('Returned to supplier');
       return {
         serialNumber,
         tickable: false,
-        detail: noteNumber ? `Sent back on ${noteNumber}` : 'Already sent back',
+        detail: noteNumber ? `Sent back on ${noteNumber}` : sentBackButUnnumbered ? 'Already sent back' : 'No longer in stock',
       };
     }
 
