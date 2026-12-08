@@ -1,0 +1,82 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticRouter } from 'react-router-dom/server';
+import { describe, expect, test, vi } from 'vitest';
+import Gstr1MissingHsnPanel from './Gstr1MissingHsnPanel';
+import type { MissingHsnExportItem } from '../utils/gstr1MissingHsn';
+
+function item(index: number, itemName = `Product ${index}`): MissingHsnExportItem {
+  return {
+    key: `product:${index}`,
+    productId: index,
+    itemName,
+    invoiceNumbers: ['INV-2026-001', 'INV-2026-002'],
+  };
+}
+
+function render(items: MissingHsnExportItem[], showAll = false) {
+  return renderToStaticMarkup(
+    <StaticRouter location="/gstr1">
+      <Gstr1MissingHsnPanel
+        items={items}
+        showAll={showAll}
+        checking={false}
+        onToggleShowAll={() => undefined}
+        onCheckAgain={() => undefined}
+      />
+    </StaticRouter>,
+  );
+}
+
+describe('Gstr1MissingHsnPanel', () => {
+  test('shows the singular heading and item link for one product', () => {
+    const html = render([item(1)]);
+    expect(html).toContain('Add HSN/SAC to 1 item before exporting');
+    expect(html).toContain('href="/catalogue?product_id=1"');
+    expect(html).toContain('aria-label="Edit Product 1 (opens in a new tab)"');
+    expect(html).not.toContain('Show all');
+  });
+
+  test('shows five rows and no expansion control for exactly five items', () => {
+    const html = render(Array.from({ length: 5 }, (_, index) => item(index + 1)));
+    expect(html).toContain('Add HSN/SAC to 5 items before exporting');
+    expect((html.match(/class="gstr1-missing-hsn-row"/g) || []).length).toBe(5);
+    expect(html).not.toContain('Show all');
+  });
+
+  test('shows five rows and an accessible expansion control for seven items', () => {
+    const items = Array.from({ length: 7 }, (_, index) => item(index + 1));
+    const collapsed = render(items);
+    expect((collapsed.match(/class="gstr1-missing-hsn-row"/g) || []).length).toBe(5);
+    expect(collapsed).toContain('aria-expanded="false"');
+    expect(collapsed).toContain('Show all 7 items');
+
+    const expanded = render(items, true);
+    expect((expanded.match(/class="gstr1-missing-hsn-row"/g) || []).length).toBe(7);
+    expect(expanded).toContain('aria-expanded="true"');
+    expect(expanded).toContain('Show fewer items');
+  });
+
+  test('keeps the full long name in title and accessible name while clipping visual text', () => {
+    const longName = 'A very long industrial component name (special boxed production series)';
+    const html = render([item(9, longName)]);
+    expect(html).toContain(`title="${longName}"`);
+    expect(html).toContain(`aria-label="Edit ${longName} (opens in a new tab)"`);
+    expect(html).toContain('min-height:44px');
+  });
+
+  test('keeps the check action disabled and labelled while a check is running', () => {
+    const html = renderToStaticMarkup(
+      <StaticRouter location="/gstr1">
+        <Gstr1MissingHsnPanel
+          items={[item(1)]}
+          showAll={false}
+          checking
+          onToggleShowAll={() => undefined}
+          onCheckAgain={() => undefined}
+        />
+      </StaticRouter>,
+    );
+    expect(html).toContain('Checking…');
+    expect(html).toContain('disabled=""');
+  });
+});
