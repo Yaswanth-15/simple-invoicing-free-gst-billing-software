@@ -21,6 +21,8 @@ import { showTdsFields, totalTds, validateTdsAllocations } from '../utils/tds';
 import { domIdPart } from '../utils/domId';
 import TdsAllocationFields from '../components/TdsAllocationFields';
 import { useFY } from '../context/FYContext';
+import { useAuth } from '../context/AuthContext';
+import { paymentChangePermission } from '../utils/authRole';
 import FYDateWarning from '../components/FYDateWarning';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { fetchOutstandingInvoices, fetchLedgerAddresses, createLedgerAddress, updateLedgerAddress, deleteLedgerAddress } from '../features/invoices/api';
@@ -112,6 +114,8 @@ export default function LedgerViewPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { activeFY } = useFY();
+  const { companyRole, userRole, profileLoaded } = useAuth();
+  const paymentPermission = paymentChangePermission(companyRole, userRole, profileLoaded);
 
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [statement, setStatement] = useState<LedgerStatement | null>(null);
@@ -1113,24 +1117,30 @@ export default function LedgerViewPage() {
                         >
                           Receipt
                         </button>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => void handleLoadEditPayment(entry.entry_id)}
-                          title="Edit payment"
-                          aria-label="Edit payment"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="button button--ghost button--small"
-                          onClick={() => setConfirmDeletePaymentId(entry.entry_id)}
-                          title="Cancel payment"
-                          aria-label="Cancel payment"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {paymentPermission === 'allowed' ? (
+                          <>
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => void handleLoadEditPayment(entry.entry_id)}
+                              title="Edit payment"
+                              aria-label="Edit payment"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              className="button button--ghost button--small"
+                              onClick={() => setConfirmDeletePaymentId(entry.entry_id)}
+                              title="Cancel payment"
+                              aria-label="Cancel payment"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        ) : paymentPermission === 'staff' ? (
+                          <span className="table-subtext">Only an admin or manager can change a payment.</span>
+                        ) : null}
                       </div>
                     )}
                     </div>
