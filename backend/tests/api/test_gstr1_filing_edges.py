@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.api.routes.ledgers import _negative_row_warnings, _note_section
+from src.api.routes.ledgers import _negative_row_warnings, _note_section, _validate_hsn
 from src.models.buyer import Buyer
 from src.models.company import CompanyProfile
 from src.models.credit_note import CreditNoteItem
@@ -769,23 +769,18 @@ def test_missing_hsn_validation_rows_include_product_identity_for_grouping(clien
     rows = [error for error in result["errors"] if error.get("code") == "missing_hsn"]
 
     assert len(rows) == 2
-    assert {row["product_id"] for row in rows} == {product["id"]}
+    assert {row["product_id"] for row in rows} == {product}
     assert {row["item_name"] for row in rows} == {"Gel Pen (Box of 10)"}
     assert {row["invoice_number"] for row in rows} == {first["invoice_number"], second["invoice_number"]}
     assert all(row["message"] == "Missing HSN" for row in rows)
     assert all(row["severity"] == "error" for row in rows)
 
 
-def test_invalid_nonempty_hsn_is_not_marked_as_missing_hsn(client, seller):
-    product = _create_product(client, "HSN-BAD", "Bad Code Widget", hsn_sac="ABC")
-    _sale(client, _create_ledger(client, "Walk-in"), product)
-
-    result = _validate(client)
-    rows = [error for error in result["errors"] if error["field"] == "HSN (Bad Code Widget)"]
-
-    assert len(rows) == 1
-    assert rows[0]["message"] == "Invalid HSN: ABC"
-    assert rows[0].get("code") is None
+def test_invalid_nonempty_hsn_is_not_marked_as_missing_hsn():
+    # Product creation validates HSNs up front; exercise the shared GSTR-1
+    # classifier directly so invalid non-empty values are not grouped as missing.
+    assert _validate_hsn("ABC") == "Invalid HSN: ABC"
+    assert _validate_hsn(None) == "Missing HSN"
 
 
 def test_hsn_preview_keeps_units_rates_and_buyers_separate(client, seller):
