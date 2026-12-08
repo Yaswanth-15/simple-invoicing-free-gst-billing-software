@@ -12629,21 +12629,28 @@ a.ledger-chip:focus-visible {
   min-width: 0;
 }
 
-.gstr1-missing-hsn-item-link,
-.gstr1-missing-hsn-item-name {
-  display: flex;
-  align-items: center;
+.gstr1-missing-hsn-item-link {
+  display: -webkit-box;
   min-height: 44px;
   max-width: 100%;
   color: var(--accent);
   font-weight: 800;
+  line-height: 1.35;
   text-decoration: underline;
   overflow-wrap: normal;
   word-break: normal;
-  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
+}
+
+.gstr1-missing-hsn-item-name {
+  display: block;
+  min-height: 44px;
+  padding-block: 10px;
+  max-width: 100%;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 .gstr1-missing-hsn-row__bills {
