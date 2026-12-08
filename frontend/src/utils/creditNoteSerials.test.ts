@@ -15,14 +15,20 @@ import {
 
 const BILL = 12;
 
-function unit(serial_number: string, status: Serial['status'], salesInvoice: { id: number; number: string } | null, note: string | null = null): Serial {
+function unit(
+  serial_number: string,
+  status: Serial['status'],
+  salesInvoice: { id: number; number: string } | null,
+  note: string | null = null,
+  purchaseInvoiceId = BILL,
+): Serial {
   return {
     id: serial_number.length,
     serial_number,
     status,
     product_id: 3,
     product: { id: 3, name: 'Galaxy M14 phone' } as Product,
-    purchase_invoice: { id: 1, invoice_number: 'PUR-1', invoice_date: '2026-12-01' },
+    purchase_invoice: { id: purchaseInvoiceId, invoice_number: `PUR-${purchaseInvoiceId}`, invoice_date: '2026-12-01' },
     sales_invoice: salesInvoice ? { id: salesInvoice.id, invoice_number: salesInvoice.number, invoice_date: '2026-12-02' } : null,
     note,
     created_at: '2026-12-01T00:00:00Z',
@@ -59,7 +65,7 @@ describe('creditSerialRows (issue 1603)', () => {
   it('disables a unit that is no longer listed (written off) and matches codes case-insensitively', () => {
     const rows = creditSerialRows(['gone-1', 'demo-imei-0004'], units, BILL);
     expect(rows).toEqual([
-      { serialNumber: 'gone-1', tickable: false, detail: null },
+      { serialNumber: 'gone-1', tickable: false, detail: 'No longer in stock' },
       { serialNumber: 'demo-imei-0004', tickable: true, detail: null },
     ]);
   });
@@ -123,9 +129,47 @@ describe('isSerialReturnLine (issue 1603)', () => {
     expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: true, item: { serial_numbers: [], serials_applied: false } })).toBe(false);
   });
 
-  it('follows the bill when the product is not in the loaded list, and skips untracked products', () => {
-    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: false, item })).toBe(true);
-    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: false, item: { serial_numbers: [] } })).toBe(false);
+  it('keeps a typed quantity when tracking was switched off even if the historical bill still has serials', () => {
+    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: false, item })).toBe(false);
+    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'inward', trackSerials: false, item })).toBe(false);
+  });
+
+  it('uses the serial picker for customer and supplier returns while tracking remains on', () => {
+    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: true, item })).toBe(true);
+    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'inward', trackSerials: true, item })).toBe(true);
+  });
+});
+
+describe('supplierSerialRows (issue 1608)', () => {
+  it('lists every purchase-bill unit in bill order with supplier-specific states', () => {
+    const units = [
+      unit('IN-1', 'in_stock', null, null, BILL),
+      unit('IN-2', 'void', null, 'Returned to supplier on credit note DN-2026-001', BILL),
+      unit('IN-3', 'sold', { id: 19, number: 'INV-2026-009' }, null, BILL),
+      unit('IN-4', 'void', null, null, BILL),
+      unit('IN-5', 'in_stock', null, null, 19),
+    ];
+
+    expect(supplierSerialRows(['IN-1', 'IN-2', 'IN-3', 'IN-4', 'IN-5', 'GONE'], units, BILL)).toEqual([
+      { serialNumber: 'IN-1', tickable: true, detail: null },
+      { serialNumber: 'IN-2', tickable: false, detail: 'Sent back on DN-2026-001' },
+      { serialNumber: 'IN-3', tickable: false, detail: 'Now sold on INV-2026-009' },
+      { serialNumber: 'IN-4', tickable: false, detail: 'Already sent back' },
+      { serialNumber: 'IN-5', tickable: false, detail: 'No longer in stock' },
+      { serialNumber: 'GONE', tickable: false, detail: 'No longer in stock' },
+    ]);
+  });
+});
+
+describe('refusedSupplierSerialMessage (issue 1608)', () => {
+  it('explains a unit sold to a customer and includes its invoice number', () => {
+    expect(refusedSupplierSerialMessage('IN-3', 'Serial IN-3 has already been sold on INV-2026-009. Cancel that sale before returning it to the supplier'))
+      .toBe("IN-3 can't go back to the supplier: it was sold on INV-2026-009. Cancel that sale first. The list is updated; tick the ones going back.");
+  });
+
+  it('uses the sent-back message for any other single-serial refusal', () => {
+    expect(refusedSupplierSerialMessage('IN-2', 'Serial IN-2 is no longer in stock'))
+      .toBe("IN-2 can't go back to the supplier: it was already sent back on another note. The list is updated; tick the ones going back.");
   });
 });
 
