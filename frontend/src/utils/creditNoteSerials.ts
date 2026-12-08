@@ -69,7 +69,7 @@ export function creditSerialRows(billSerials: string[], units: Serial[], invoice
   return billSerials.map((serialNumber) => {
     const unit = byNumber.get(serialNumber.toUpperCase());
     if (!unit) {
-      return { serialNumber, tickable: false, detail: null };
+      return { serialNumber, tickable: false, detail: 'No longer in stock' };
     }
     if (unit.status === 'sold' && unit.sales_invoice?.id === invoiceId) {
       return { serialNumber, tickable: true, detail: null };
