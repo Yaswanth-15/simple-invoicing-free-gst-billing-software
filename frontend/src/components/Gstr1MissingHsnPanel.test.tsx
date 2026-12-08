@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import Gstr1MissingHsnPanel from './Gstr1MissingHsnPanel';
 import type { MissingHsnExportItem } from '../utils/gstr1MissingHsn';
 
