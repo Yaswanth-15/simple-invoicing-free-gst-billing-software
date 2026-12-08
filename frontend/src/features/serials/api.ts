@@ -73,11 +73,9 @@ export async function fetchAvailableSerials(filters: AvailableSerialFilters): Pr
 }
 
 /**
- * Every unit of one product except voided ones, oldest first, across all pages.
- *
- * The credit note form needs the state of each unit a bill sold (still with the
- * customer, returned, sold again), and a unit on an old bill can sit past the
- * first page of a product with many units, so the pages are read to the end.
+ * Every unit of one product, including voided supplier-return history, oldest
+ * first, across all pages. Customer returns use the non-void units; supplier
+ * returns also need the void rows to show which units went back on earlier notes.
  */
 export async function fetchAllProductSerials(productId: number): Promise<Serial[]> {
   const pageSize = 500;
