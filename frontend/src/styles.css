@@ -12588,3 +12588,15 @@ a.ledger-chip:focus-visible {
     min-height: 44px;
   }
 }
+
+/* GSTR-1 validation results (#1602): after a check that starts by itself the heading is
+   scrolled to the top, so keep it just under the sticky app header and, from 721px up,
+   the sticky scope bar (on a phone the scope bar scrolls away with the page). */
+.gstr1-results-title {
+  scroll-margin-top: calc(var(--app-header-height) + var(--scope-bar-h, 0px) + 8px);
+}
+@media (max-width: 720px) {
+  .gstr1-results-title {
+    scroll-margin-top: calc(var(--app-header-height) + 8px);
+  }
+}

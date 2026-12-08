@@ -248,6 +248,40 @@ test.describe('GSTR-1 filing', () => {
     await expect(page.getByText('✕ Invalid')).toBeVisible({ timeout });
   });
 
+  test('browser Back and reload return to the same step and period, and check again (#1602)', async ({ authedPage: page }) => {
+    // A range that is not a return period still gives a result list to come back to.
+    await page.goto('/gstr1');
+    await page.fill('#gstr1-from', '2026-04-01');
+    await page.fill('#gstr1-to', '2027-03-31');
+    await page.getByRole('button', { name: 'Validate & proceed' }).click();
+    await expect(page).toHaveURL(/\/gstr1\?from=2026-04-01&to=2027-03-31&step=validate$/);
+    await expect(page.getByRole('cell', { name: /is not a return period/ })).toBeVisible({ timeout });
+
+    // Leave through a link, then browser Back: step 2 with the same dates, not step 1.
+    await page.getByRole('link', { name: 'Tax ledger' }).click();
+    await expect(page).toHaveURL(/\/tax-ledger/);
+    await page.goBack();
+    await expect(page.getByRole('cell', { name: /is not a return period/ })).toBeVisible({ timeout });
+    await expect(page.locator('#gstr1-from')).toHaveValue('2026-04-01');
+    await expect(page.locator('#gstr1-to')).toHaveValue('2027-03-31');
+    // A check that starts by itself does not raise the red toast.
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByRole('cell', { name: /is not a return period/ })).toBeVisible({ timeout });
+
+    // The page's own Back goes to step 1 and drops the step; browser Back returns to step 2.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(page).toHaveURL(/\/gstr1\?from=2026-04-01&to=2027-03-31$/);
+    await expect(page.getByText('Choose the filing period')).toBeVisible({ timeout });
+    await page.goBack();
+    await expect(page.getByRole('cell', { name: /is not a return period/ })).toBeVisible({ timeout });
+
+    // A wrong address is step 1 with the default period, never an error.
+    await page.goto('/gstr1?from=2026-12-01&to=2026-11-01&step=validate');
+    await expect(page.getByText('Choose the filing period')).toBeVisible({ timeout });
+  });
+
   test('the place of supply follows the ledger, and only a sale has one', async ({ authedPage: page }) => {
     const unregistered = await createLedger(page);
     const registered = await createLedger(page, uniqueGstin('27'));
