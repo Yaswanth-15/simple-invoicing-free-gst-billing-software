@@ -31,9 +31,9 @@ export type CreditSerialRow = {
 /**
  * Whether a credit note line takes its quantity from ticked serial numbers.
  *
- * Only a customer return moves serials (a discount note takes none; the
- * supplier side is not covered yet). A line billed before tracking was switched
- * on (`serials_applied === false`) carries none and keeps its quantity box.
+ * Only goods-return notes move serials; discount notes take none. A line
+ * billed before tracking was switched on (`serials_applied === false`) carries
+ * none and keeps its quantity box. The product must still be serial-tracked.
  */
 export function isSerialReturnLine({
   creditNoteType,
@@ -59,13 +59,8 @@ export function returnedOnNoteNumber(note: string | null | undefined): string | 
 }
 
 /**
- * The bill's serials, in the bill's order, with what each one can do now.
- *
- * `billSerials` is the line's `serial_numbers`: every unit that went out on it,
- * including ones already returned. `units` is every live unit of the product.
- * A unit is tickable only when it is `sold` on this very invoice; `in_stock`
- * means it came back; `sold` on another invoice means it was sold again. A unit
- * missing from the list (written off since) cannot come back either.
+ * Customer-side serial states for a sales bill: tick only units still sold
+ * on this invoice.
  */
 export function creditSerialRows(billSerials: string[], units: Serial[], invoiceId: number): CreditSerialRow[] {
   const byNumber = new Map(units.map((unit) => [unit.serial_number.toUpperCase(), unit]));
@@ -129,7 +124,7 @@ export function supplierSerialRows(
 
 /** The number of the supplier credit note that sent a serial back out. */
 export function supplierReturnNoteNumber(note: string | null | undefined): string | null {
-  const match = /^Returned to supplier on credit note (\\S+)$/.exec((note ?? '').trim());
+  const match = /^Returned to supplier on credit note (\S+)$/.exec((note ?? '').trim());
   return match ? match[1] : null;
 }
 
@@ -165,7 +160,7 @@ export function refusedSerialMessage(serialNumber: string): string {
 
 /** Supplier wording for a server refusal of one of the selected serials. */
 export function refusedSupplierSerialMessage(serialNumber: string, serverMessage: string): string {
-  const soldMatch = /has already been sold(?: on (\\S+))?/.exec(serverMessage);
+  const soldMatch = /has already been sold(?: on (\S+))?/.exec(serverMessage);
   if (soldMatch) {
     const invoice = soldMatch[1] || 'a customer';
     return `${serialNumber} can't go back to the supplier: it was sold on ${invoice}. Cancel that sale first. The list is updated; tick the ones going back.`;
