@@ -258,7 +258,7 @@ test.describe('GSTR-1 filing', () => {
     await expect(page.getByRole('cell', { name: /is not a return period/ })).toBeVisible({ timeout });
 
     // Leave through a link, then browser Back: step 2 with the same dates, not step 1.
-    await page.getByRole('link', { name: 'Tax ledger' }).click();
+    await page.getByRole('link', { name: 'Tax ledger', exact: true }).click();
     await expect(page).toHaveURL(/\/tax-ledger/);
     await page.goBack();
     await expect(page.getByRole('cell', { name: /is not a return period/ })).toBeVisible({ timeout });
