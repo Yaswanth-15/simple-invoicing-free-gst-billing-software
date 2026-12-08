@@ -12588,3 +12588,84 @@ a.ledger-chip:focus-visible {
     min-height: 44px;
   }
 }
+
+/* GSTR-1 missing HSN export panel (#1592). */
+.gstr1-missing-hsn-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text);
+}
+
+.gstr1-missing-hsn-panel__title {
+  margin: 0;
+  color: var(--danger);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.gstr1-missing-hsn-panel__intro,
+.gstr1-missing-hsn-panel__footer {
+  margin: 0;
+  color: var(--text);
+}
+
+.gstr1-missing-hsn-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gstr1-missing-hsn-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 0.9fr);
+  align-items: center;
+  gap: 4px 16px;
+  padding: 6px 0;
+  border-top: 1px solid rgb(var(--rgb-danger) / 0.18);
+}
+
+.gstr1-missing-hsn-row__name {
+  min-width: 0;
+}
+
+.gstr1-missing-hsn-item-link,
+.gstr1-missing-hsn-item-name {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  color: var(--accent);
+  font-weight: 800;
+  text-decoration: underline;
+  overflow-wrap: normal;
+  word-break: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.gstr1-missing-hsn-row__bills {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.gstr1-missing-hsn-show {
+  min-height: 44px;
+  align-self: flex-start;
+}
+
+@media (max-width: 767px) {
+  .gstr1-missing-hsn-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .gstr1-missing-hsn-row__bills {
+    text-align: left;
+  }
+}
