@@ -64,6 +64,34 @@ describe('CreditNoteSerialList (issue 1603)', () => {
     expect(html).not.toContain('ticked');
   });
 
+  it('uses the supplier heading and the distinct every-unit-gone message', () => {
+    const supplierRows: CreditSerialRow[] = [
+      { serialNumber: 'IN-1', tickable: false, detail: 'Sent back on DN-2026-001' },
+      { serialNumber: 'IN-2', tickable: false, detail: 'Now sold on INV-2026-009' },
+    ];
+    const html = render({ direction: 'inward', rows: supplierRows });
+
+    expect(html).toContain('Which ones are going back to the supplier?');
+    expect(html).toContain('Sent back on DN-2026-001');
+    expect(html).toContain('Now sold on INV-2026-009');
+    expect(html).toContain('None of the units on this bill can go back to the supplier.');
+    expect(html).not.toContain('Every unit on this bill has already been returned.');
+  });
+
+  it('uses the same counter, locked quantity support and hint for selectable supplier units', () => {
+    const html = render({
+      direction: 'inward',
+      rows: [
+        { serialNumber: 'IN-1', tickable: true, detail: null },
+        { serialNumber: 'IN-2', tickable: true, detail: null },
+      ],
+      picked: ['IN-1'],
+    });
+    expect(html).toContain('1 of 2 ticked');
+    expect(html).toContain('Credit qty follows what you tick.');
+    expect(html).not.toContain('Tick at least one');
+  });
+
   it('puts a refusal under the list as an alert the list points at', () => {
     const html = render({ error: 'DEMO-IMEI-0004 can\'t be returned: it was already returned on another note. The list is updated; tick the ones coming back.' });
     expect(html).toContain('<ul id="credit-line-serials-0-list" class="serial-picker__list credit-serials__list" aria-describedby="credit-line-serials-0-error">');
