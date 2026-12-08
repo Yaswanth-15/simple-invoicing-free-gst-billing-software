@@ -213,6 +213,9 @@ export function challanToFormState(challan: DeliveryChallan): ChallanFormState {
           quantity: String(item.quantity),
           unitPrice: String(item.unit_price),
           description: item.description ?? '',
+          savedProductId: String(item.product_id),
+          savedHsn: item.hsn_sac,
+          savedGstRate: item.gst_rate,
         }))
       : [newChallanLine(1)],
   };
