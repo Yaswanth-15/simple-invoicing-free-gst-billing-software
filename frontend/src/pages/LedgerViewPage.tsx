@@ -1107,7 +1107,7 @@ export default function LedgerViewPage() {
                         Edit Ledger
                       </button>
                     ) : (
-                      <div className="invoice-row__actions-group">
+                      <div className={`invoice-row__actions-group${paymentPermission === 'staff' ? ' invoice-row__actions-group--restricted' : ''}`}>
                         <button
                           type="button"
                           className="button button--ghost button--small"
