@@ -1,7 +1,21 @@
 import { describe, expect, test } from 'vitest';
-import { readGstr1Params, writeGstr1Params } from './gstr1Url';
+import { isUsableGstr1Period, readGstr1Params, writeGstr1Params } from './gstr1Url';
 
 const NOV = { fromDate: '2026-11-01', toDate: '2026-11-30' };
+
+describe('isUsableGstr1Period', () => {
+  test('accepts real dates when From is on or before To', () => {
+    expect(isUsableGstr1Period(NOV)).toBe(true);
+    expect(isUsableGstr1Period({ fromDate: '2026-11-30', toDate: '2026-11-30' })).toBe(true);
+  });
+
+  test('rejects empty, impossible and reversed dates', () => {
+    expect(isUsableGstr1Period({ fromDate: '', toDate: '2026-11-30' })).toBe(false);
+    expect(isUsableGstr1Period({ fromDate: '2026-11-01', toDate: '' })).toBe(false);
+    expect(isUsableGstr1Period({ fromDate: '2026-02-30', toDate: '2026-03-01' })).toBe(false);
+    expect(isUsableGstr1Period({ fromDate: '2026-12-01', toDate: '2026-11-30' })).toBe(false);
+  });
+});
 
 describe('readGstr1Params', () => {
   test('a good address gives the period and the step', () => {
