@@ -1,7 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom/server';
 import { describe, expect, test } from 'vitest';
-import { EwayBillValidationMessage } from './EwayBillModal';
+import { EwayBillValidationMessage } from './EwayBillValidationMessage';
 
 describe('EwayBillValidationMessage', () => {
   test('links the missing item to its encoded Catalogue search and closes the form', () => {
