@@ -1,6 +1,6 @@
 import type { Product } from '../../types/api';
 
-export type SerialStatus = 'in_stock' | 'sold';
+export type SerialStatus = 'in_stock' | 'sold' | 'void';
 
 /** The invoice a serial arrived on, or went out on. */
 export type SerialInvoiceRef = {
