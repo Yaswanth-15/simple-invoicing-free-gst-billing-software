@@ -76,6 +76,7 @@ export default function Gstr1MissingHsnPanel({
         <button
           type="button"
           className="button button--ghost button--small gstr1-missing-hsn-show"
+          style={{ minHeight: '44px' }}
           aria-expanded={showAll}
           onClick={onToggleShowAll}
         >
