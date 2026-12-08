@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { invoiceToastMessage } from '../utils/invoiceToast';
+import { invoiceSaveWarningMessage } from '../utils/invoiceSaveWarnings';
 import { Lock } from 'lucide-react';
 import ConfirmDialog from './ConfirmDialog';
 import ModalCloseButton from './ModalCloseButton';
@@ -315,10 +316,10 @@ export default function CreateInvoiceModal({
         lines: payload.items,
         products,
       });
-      const warningMsg =
-        res.data.warnings?.includes('invoice_date_outside_fy') && activeFY
-          ? `⚠️ This date is outside the active financial year (${activeFY.label}). The invoice was still created.`
-          : undefined;
+      const warningMsg = invoiceSaveWarningMessage(
+        res.data.warnings,
+        activeFY ? `⚠️ This date is outside the active financial year (${activeFY.label}). The invoice was still created.` : '',
+      ) || undefined;
       onCreated(msg, warningMsg, res.data);
     } catch (err) {
       setStockShortage(readStockShortage(err));
