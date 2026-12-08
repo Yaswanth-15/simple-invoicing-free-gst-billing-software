@@ -161,6 +161,16 @@ function parseNumber(value: string): number {
 }
 
 /** Quantity times rate for one line, to the paisa. The price falls back to the product's. */
+export function challanLineTaxText(
+  line: Pick<ChallanLineForm, 'productId' | 'savedProductId' | 'savedHsn' | 'savedGstRate'>,
+  product: Pick<Product, 'hsn_sac' | 'gst_rate'> | undefined,
+): string {
+  if (line.savedProductId && line.productId === line.savedProductId) {
+    return `HSN ${line.savedHsn || '—'} · GST ${line.savedGstRate ?? '—'}%`;
+  }
+  return product ? `HSN ${product.hsn_sac || '—'} · GST ${product.gst_rate}%` : 'HSN — · GST —';
+}
+
 export function challanLineTaxable(
   line: Pick<ChallanLineForm, 'quantity' | 'unitPrice'>,
   product: Pick<Product, 'price'> | undefined,
