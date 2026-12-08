@@ -1110,6 +1110,9 @@ export type Gstr1ValidationError = {
   field: string;
   message: string;
   severity: 'error' | 'warning';
+  product_id?: number | null;
+  item_name?: string | null;
+  code?: string | null;
 };
 
 export type Gstr1ValidationResult = {
