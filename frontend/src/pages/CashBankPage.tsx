@@ -11,6 +11,7 @@ import formatCurrency, { formatDate, plural } from '../utils/formatting';
 import { toIsoDate } from '../utils/dateRanges';
 import { buildCashBankEditPayload, groupCashBankAccounts, inRegisterPeriod, openingBalanceAt } from '../utils/cashBank';
 import { useAuth } from '../context/AuthContext';
+import { paymentChangePermission } from '../utils/authRole';
 import { useFY } from '../context/FYContext';
 import { useEscapeClose } from '../hooks/useEscapeClose';
 import { deepLinkClass, numericParam, useDeepLinkScroll } from '../utils/deepLink';
@@ -27,7 +28,8 @@ function defaultDateRange() {
 
 export default function CashBankPage() {
   const navigate = useNavigate();
-  const { isAdmin } = useAuth();
+  const { companyRole, userRole, profileLoaded } = useAuth();
+  const paymentPermission = paymentChangePermission(companyRole, userRole, profileLoaded);
   const { activeFY } = useFY();
   const [period, setPeriod] = useState(() => ({
     fromDate: activeFY?.start_date ?? defaultDateRange().fromDate,
@@ -501,30 +503,38 @@ export default function CashBankPage() {
                       <span className="table-subtext">{entry.particulars}</span>
                       {entry.description ? <span className="table-subtext">{entry.description}</span> : null}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                       <span className="invoice-row__price">
                         {entry.debit > 0
                           ? `Dr ${formatCurrency(entry.debit, activeCurrencyCode)}`
                           : `Cr ${formatCurrency(entry.credit, activeCurrencyCode)}`}
                       </span>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() => openEditEntryModal(entry.id)}
-                        title="Edit entry"
-                        aria-label="Edit entry"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="button button--ghost button--small"
-                        onClick={() => void handleDeleteEntry(entry.id)}
-                        title="Delete entry"
-                        aria-label="Delete entry"
-                      >
-                        Delete
-                      </button>
+                      {paymentPermission === 'allowed' ? (
+                        <>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => openEditEntryModal(entry.id)}
+                            title="Edit entry"
+                            aria-label="Edit entry"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="button button--ghost button--small"
+                            onClick={() => void handleDeleteEntry(entry.id)}
+                            title="Delete entry"
+                            aria-label="Delete entry"
+                          >
+                            Delete
+                          </button>
+                        </>
+                      ) : paymentPermission === 'staff' ? (
+                        <span className="table-subtext" style={{ maxWidth: '180px', flexShrink: 0 }}>
+                          Only an admin or manager can change a payment.
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 ))
