@@ -28,7 +28,7 @@ function defaultDateRange() {
 
 export default function CashBankPage() {
   const navigate = useNavigate();
-  const { companyRole, userRole, profileLoaded } = useAuth();
+  const { isAdmin, companyRole, userRole, profileLoaded } = useAuth();
   const paymentPermission = paymentChangePermission(companyRole, userRole, profileLoaded);
   const { activeFY } = useFY();
   const [period, setPeriod] = useState(() => ({
