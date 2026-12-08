@@ -46,7 +46,7 @@ export function isSerialReturnLine({
 }): boolean {
   if (creditNoteType !== 'return' || direction !== 'outward') return false;
   if (item.serials_applied === false) return false;
-  return trackSerials || (item.serial_numbers?.length ?? 0) > 0;
+  return trackSerials;
 }
 
 /** The credit note number a return stamped on a unit ("Returned on credit note CN-2026-002"). */
