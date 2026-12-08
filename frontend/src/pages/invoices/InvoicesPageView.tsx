@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoiceToastMessage } from '../../utils/invoiceToast';
+import { invoiceSaveWarningMessage } from '../../utils/invoiceSaveWarnings';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { shouldResetQuotationEntry } from '../../utils/quotationNavigation';
@@ -2354,11 +2355,11 @@ export default function InvoicesPage() {
           lines: payload.items,
           products,
         }) + (repeatNote ? ` ${repeatNote}` : '');
-        const warningNote =
-          res.data.warnings?.includes('invoice_date_outside_fy') && activeFY
-            ? ` ⚠️ Date is outside the active financial year (${activeFY.label}).`
-            : '';
-        setSuccess(baseMsg + warningNote);
+        const warningNote = invoiceSaveWarningMessage(
+          res.data.warnings,
+          activeFY ? `⚠️ Date is outside the active financial year (${activeFY.label}).` : '',
+        );
+        setSuccess([baseMsg, warningNote].filter(Boolean).join(' '));
         setPreviewInvoice(res.data);
         if (voucherType === 'sales') useFirstInvoiceTourStore.getState().invoiceCreated();
       }
