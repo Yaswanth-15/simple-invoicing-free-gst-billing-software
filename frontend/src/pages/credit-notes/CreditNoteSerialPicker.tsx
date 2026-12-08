@@ -2,13 +2,17 @@ import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchAllProductSerials } from '../../features/serials/api';
 import { serialQueryKeys } from '../../features/serials/queryKeys';
+import type { CreditNoteDirection } from '../../types/api';
 import {
   SERIALS_ALL_RETURNED,
   SERIALS_HEADING,
   SERIALS_HINT_EMPTY,
   SERIALS_HINT_TICKED,
   SERIALS_LOAD_FAILED,
+  SUPPLIER_SERIALS_HEADING,
+  SUPPLIER_SERIALS_NONE_AVAILABLE,
   creditSerialRows,
+  supplierSerialRows,
   keepTickable,
   tickedCounter,
   type CreditSerialRow,
@@ -24,6 +28,7 @@ type SerialListProps = {
   error: string | null;
   onToggle: (serialNumber: string) => void;
   onRetry: () => void;
+  direction?: CreditNoteDirection;
 };
 
 /**
@@ -31,7 +36,19 @@ type SerialListProps = {
  * inside the line, so not the in-stock SerialPickerModal; it reuses its row
  * classes. A unit that can't come back is listed, disabled, with the reason.
  */
-export function CreditNoteSerialList({ idPrefix, state, rows, picked, error, onToggle, onRetry }: SerialListProps) {
+export function CreditNoteSerialList({
+  idPrefix,
+  state,
+  rows,
+  picked,
+  error,
+  onToggle,
+  onRetry,
+  direction = 'outward',
+}: SerialListProps) {
+  const supplierReturn = direction === 'inward';
+  const heading = supplierReturn ? SUPPLIER_SERIALS_HEADING : SERIALS_HEADING;
+  const allGoneMessage = supplierReturn ? SUPPLIER_SERIALS_NONE_AVAILABLE : SERIALS_ALL_RETURNED;
   const listId = `${idPrefix}-list`;
   const errorId = `${idPrefix}-error`;
   const tickable = rows.filter((row) => row.tickable).length;
@@ -40,7 +57,7 @@ export function CreditNoteSerialList({ idPrefix, state, rows, picked, error, onT
   // A refusal takes the hint's place under the list, as in the mock-ups.
   if (state === 'ready' && !error) {
     if (tickable === 0) {
-      hint = <p className="credit-serials__hint">{SERIALS_ALL_RETURNED}</p>;
+      hint = <p className="credit-serials__hint">{allGoneMessage}</p>;
     } else if (picked.length === 0) {
       hint = <p className="serial-line__message">{SERIALS_HINT_EMPTY}</p>;
     } else {
@@ -50,7 +67,7 @@ export function CreditNoteSerialList({ idPrefix, state, rows, picked, error, onT
 
   return (
     <fieldset className="credit-serials">
-      <legend className="credit-serials__legend">{SERIALS_HEADING}</legend>
+      <legend className="credit-serials__legend">{heading}</legend>
       {state === 'ready' ? <span className="credit-serials__count">{tickedCounter(picked, rows)}</span> : null}
 
       {state === 'loading' ? <p className="credit-serials__hint credit-serials__status">Loading serials…</p> : null}
@@ -109,10 +126,20 @@ type PickerProps = {
    * ticked something: the refusal that caused the refresh must stay on screen.
    */
   onChange: (picked: string[], refreshed?: boolean) => void;
+  direction?: CreditNoteDirection;
 };
 
 /** Loads the product's units and keeps the ticks to the ones that can still come back. */
-export default function CreditNoteSerialPicker({ idPrefix, productId, invoiceId, billSerials, picked, error, onChange }: PickerProps) {
+export default function CreditNoteSerialPicker({
+  idPrefix,
+  productId,
+  invoiceId,
+  billSerials,
+  picked,
+  error,
+  onChange,
+  direction = 'outward',
+}: PickerProps) {
   const unitsQuery = useQuery({
     queryKey: serialQueryKeys.allUnits(productId),
     queryFn: () => fetchAllProductSerials(productId),
@@ -121,10 +148,12 @@ export default function CreditNoteSerialPicker({ idPrefix, productId, invoiceId,
     refetchOnMount: 'always',
   });
 
-  const rows = useMemo(
-    () => (unitsQuery.data ? creditSerialRows(billSerials, unitsQuery.data, invoiceId) : []),
-    [billSerials, invoiceId, unitsQuery.data],
-  );
+  const rows = useMemo(() => {
+    if (!unitsQuery.data) return [];
+    return direction === 'inward'
+      ? supplierSerialRows(billSerials, unitsQuery.data, invoiceId)
+      : creditSerialRows(billSerials, unitsQuery.data, invoiceId);
+  }, [billSerials, direction, invoiceId, unitsQuery.data]);
 
   // After a refresh (a refusal, or a return made elsewhere), untick what is now disabled.
   useEffect(() => {
@@ -142,6 +171,7 @@ export default function CreditNoteSerialPicker({ idPrefix, productId, invoiceId,
       rows={rows}
       picked={picked}
       error={error}
+      direction={direction}
       onToggle={(serialNumber) => {
         const next = picked.includes(serialNumber)
           ? picked.filter((entry) => entry !== serialNumber)
