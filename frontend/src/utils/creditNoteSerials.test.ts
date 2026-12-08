@@ -124,7 +124,7 @@ describe('returnPayloadItems (issue 1603)', () => {
 describe('isSerialReturnLine (issue 1603)', () => {
   const item = { serial_numbers: ['A1'], serials_applied: true };
 
-  it('is a customer return of a tracked line only', () => {
+  it('uses the serial picker for customer and supplier tracked returns only', () => {
     expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: true, item })).toBe(true);
     expect(isSerialReturnLine({ creditNoteType: 'discount', direction: 'outward', trackSerials: true, item })).toBe(false);
 
