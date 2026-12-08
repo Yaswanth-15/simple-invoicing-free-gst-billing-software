@@ -98,6 +98,10 @@ export type ChallanLineForm = {
   quantity: string;
   unitPrice: string;
   description: string;
+  /** The saved tax identity for an existing challan line, used while its product stays selected. */
+  savedProductId?: string;
+  savedHsn?: string | null;
+  savedGstRate?: number;
 };
 
 export type ChallanFormState = {
