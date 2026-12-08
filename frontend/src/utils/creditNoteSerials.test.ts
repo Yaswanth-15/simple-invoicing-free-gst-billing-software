@@ -151,16 +151,18 @@ describe('supplierSerialRows (issue 1608)', () => {
       unit('IN-1', 'in_stock', null, null, BILL),
       unit('IN-2', 'void', null, 'Returned to supplier on credit note DN-2026-001', BILL),
       unit('IN-3', 'sold', { id: 19, number: 'INV-2026-009' }, null, BILL),
-      unit('IN-4', 'void', null, null, BILL),
+      unit('IN-4', 'void', null, 'Returned to supplier', BILL),
+      unit('IN-6', 'void', null, null, BILL),
       unit('IN-5', 'in_stock', null, null, 19),
     ];
 
-    expect(supplierSerialRows(['IN-1', 'IN-2', 'IN-3', 'IN-4', 'IN-5', 'GONE'], units, BILL)).toEqual([
+    expect(supplierSerialRows(['IN-1', 'IN-2', 'IN-3', 'IN-4', 'IN-5', 'IN-6', 'GONE'], units, BILL)).toEqual([
       { serialNumber: 'IN-1', tickable: true, detail: null },
       { serialNumber: 'IN-2', tickable: false, detail: 'Sent back on DN-2026-001' },
       { serialNumber: 'IN-3', tickable: false, detail: 'Now sold on INV-2026-009' },
       { serialNumber: 'IN-4', tickable: false, detail: 'Already sent back' },
       { serialNumber: 'IN-5', tickable: false, detail: 'No longer in stock' },
+      { serialNumber: 'IN-6', tickable: false, detail: 'No longer in stock' },
       { serialNumber: 'GONE', tickable: false, detail: 'No longer in stock' },
     ]);
   });
