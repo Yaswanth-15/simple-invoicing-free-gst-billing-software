@@ -165,7 +165,7 @@ export function refusedSerialMessage(serialNumber: string): string {
 export function refusedSupplierSerialMessage(serialNumber: string, serverMessage: string): string {
   const soldMatch = /has already been sold(?: on (\S+))?/.exec(serverMessage);
   if (soldMatch) {
-    const invoice = soldMatch[1] || 'a customer';
+    const invoice = (soldMatch[1] || 'a customer').replace(/[.,;:]+$/, '');
     return `${serialNumber} can't go back to the supplier: it was sold on ${invoice}. Cancel that sale first. The list is updated; tick the ones going back.`;
   }
   return `${serialNumber} can't go back to the supplier: it was already sent back on another note. The list is updated; tick the ones going back.`;
