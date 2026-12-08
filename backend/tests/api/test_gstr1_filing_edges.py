@@ -758,6 +758,36 @@ def _assert_hsn_summary_matches_export(client):
     return summary
 
 
+
+def test_missing_hsn_validation_rows_include_product_identity_for_grouping(client, seller):
+    product = _create_product(client, "HSN-PANEL", "Gel Pen (Box of 10)", hsn_sac=None)
+    buyer = _create_ledger(client, "Walk-in")
+    first = _sale(client, buyer, product)
+    second = _sale(client, buyer, product)
+
+    result = _validate(client)
+    rows = [error for error in result["errors"] if error.get("code") == "missing_hsn"]
+
+    assert len(rows) == 2
+    assert {row["product_id"] for row in rows} == {product["id"]}
+    assert {row["item_name"] for row in rows} == {"Gel Pen (Box of 10)"}
+    assert {row["invoice_number"] for row in rows} == {first["invoice_number"], second["invoice_number"]}
+    assert all(row["message"] == "Missing HSN" for row in rows)
+    assert all(row["severity"] == "error" for row in rows)
+
+
+def test_invalid_nonempty_hsn_is_not_marked_as_missing_hsn(client, seller):
+    product = _create_product(client, "HSN-BAD", "Bad Code Widget", hsn_sac="ABC")
+    _sale(client, _create_ledger(client, "Walk-in"), product)
+
+    result = _validate(client)
+    rows = [error for error in result["errors"] if error["field"] == "HSN (Bad Code Widget)"]
+
+    assert len(rows) == 1
+    assert rows[0]["message"] == "Invalid HSN: ABC"
+    assert rows[0].get("code") is None
+
+
 def test_hsn_preview_keeps_units_rates_and_buyers_separate(client, seller):
     litres = _create_product(client, "HSN-L", "Oil litres", hsn_sac="1508", unit="Litres", allow_decimal=True)
     kilos = _create_product(client, "HSN-K", "Oil kilos", hsn_sac="1508", unit="Kg", allow_decimal=True)
