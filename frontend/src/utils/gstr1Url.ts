@@ -21,6 +21,11 @@ function isRealDate(value: string | null): value is string {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
+/** Whether both calendar dates are real and the filing period is in chronological order. */
+export function isUsableGstr1Period(period: { fromDate: string; toDate: string }): boolean {
+  return isRealDate(period.fromDate) && isRealDate(period.toDate) && period.fromDate <= period.toDate;
+}
+
 export function readGstr1Params(search: string): Gstr1Params {
   const params = new URLSearchParams(search);
   const from = params.get('from');
