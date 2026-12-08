@@ -2995,7 +2995,7 @@ def gstr1_validate(
 
         # HSN checks
         for item in inv.items:
-            product_name = product_names.get(item.product_id, "").strip() or "an unnamed item"
+            product_name = product_names.get(item.product_id, "").strip() or (item.description or "").strip() or "an unnamed item"
             hsn_err = _validate_hsn(item.hsn_sac)
             if hsn_err:
                 is_missing_hsn = hsn_err == "Missing HSN"
