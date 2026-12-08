@@ -32,9 +32,8 @@ type SerialListProps = {
 };
 
 /**
- * The serials a bill line sold, as checkboxes (#1603). The units of one bill,
- * inside the line, so not the in-stock SerialPickerModal; it reuses its row
- * classes. A unit that can't come back is listed, disabled, with the reason.
+ * A bill's serials, as checkboxes. Customer lines list units sold on the bill;
+ * supplier lines list units received on it. Disabled rows retain their reason.
  */
 export function CreditNoteSerialList({
   idPrefix,
@@ -116,7 +115,7 @@ type PickerProps = {
   idPrefix: string;
   productId: number;
   invoiceId: number;
-  /** The line's `serial_numbers`: every unit that went out on it, oldest first. */
+  /** The line's `serial_numbers`: every unit the bill sold or received, in bill order. */
   billSerials: string[];
   picked: string[];
   error: string | null;
