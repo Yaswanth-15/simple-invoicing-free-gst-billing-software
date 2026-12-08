@@ -56,10 +56,10 @@ describe('creditSerialRows (issue 1603)', () => {
     expect(rows).toEqual([{ serialNumber: 'X1', tickable: false, detail: 'Already returned' }]);
   });
 
-  it('disables a unit that is no longer listed (written off) and matches codes case-insensitively', () => {
+  it('explains when a unit is no longer listed (written off) and matches codes case-insensitively', () => {
     const rows = creditSerialRows(['gone-1', 'demo-imei-0004'], units, BILL);
     expect(rows).toEqual([
-      { serialNumber: 'gone-1', tickable: false, detail: null },
+      { serialNumber: 'gone-1', tickable: false, detail: 'No longer in stock' },
       { serialNumber: 'demo-imei-0004', tickable: true, detail: null },
     ]);
   });
