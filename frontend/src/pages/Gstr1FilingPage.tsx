@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { getApiErrorDetails, getApiErrorMessage } from '../api/client';
 import StatusToasts from '../components/StatusToasts';
+import Gstr1MissingHsnPanel from '../components/Gstr1MissingHsnPanel';
 import PaperSizePicker from '../components/PaperSizePicker';
 import { usePaperChoice } from '../hooks/usePaperChoice';
 import useMediaQuery, { NARROW_QUERY } from '../hooks/useMediaQuery';
@@ -14,6 +15,7 @@ import formatCurrency from '../utils/formatting';
 import { defaultFilingPeriod } from '../utils/dateRanges';
 import { zeroRateSalesNote } from '../utils/gstr1Notes';
 import { downloadErrorDisplay } from '../utils/gstr1Errors';
+import { groupMissingHsnExportItems, missingHsnExportToast, type MissingHsnExportItem } from '../utils/gstr1MissingHsn';
 import { worksheetPresets } from '../features/gstr3b/period';
 import { COMPANY_GSTIN_PATH } from '../utils/companySetup';
 
@@ -40,6 +42,9 @@ export default function Gstr1FilingPage() {
   const [error, setError] = useState('');
   // An export refused for the company GSTIN: shown with a link to fix it, not as a toast.
   const [companyGstinError, setCompanyGstinError] = useState('');
+  const [missingHsnItems, setMissingHsnItems] = useState<MissingHsnExportItem[] | null>(null);
+  const [showAllMissingHsn, setShowAllMissingHsn] = useState(false);
+  const [checkingMissingHsn, setCheckingMissingHsn] = useState(false);
   const [paper, setPaper, requestPaper] = usePaperChoice(true);
   const [success, setSuccess] = useState('');
   const requestId = useRef(0);
@@ -56,6 +61,9 @@ export default function Gstr1FilingPage() {
     setDownloading(null);
     setError('');
     setCompanyGstinError('');
+    setMissingHsnItems(null);
+    setShowAllMissingHsn(false);
+    setCheckingMissingHsn(false);
     setSuccess('');
   }, []);
 
@@ -150,6 +158,9 @@ export default function Gstr1FilingPage() {
 
   async function handleDownload(format: 'json' | 'csv' | 'pdf') {
     const id = ++requestId.current;
+    setMissingHsnItems(null);
+    setShowAllMissingHsn(false);
+    setCheckingMissingHsn(false);
     try {
       setDownloading(format);
       setError('');
@@ -167,13 +178,75 @@ export default function Gstr1FilingPage() {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       const details = await getApiErrorDetails(err, `Unable to download GSTR-1 ${format.toUpperCase()}`);
-      if (id === requestId.current) {
-        const shown = downloadErrorDisplay(details);
-        setCompanyGstinError(shown.companyGstin);
-        setError(shown.toast);
+      if (id !== requestId.current) return;
+
+      const shown = downloadErrorDisplay(details);
+      setCompanyGstinError(shown.companyGstin);
+      if (shown.companyGstin) {
+        setError('');
+        return;
       }
+
+      if (format === 'json' || format === 'csv') {
+        try {
+          const validationResponse = await api.get<Gstr1ValidationResult>(
+            '/ledgers/tax-ledger/gstr1/validate',
+            { params: { from_date: period.fromDate, to_date: period.toDate } },
+          );
+          if (id !== requestId.current) return;
+          const groupedItems = groupMissingHsnExportItems(validationResponse.data.errors);
+          if (groupedItems.length > 0) {
+            setMissingHsnItems(groupedItems);
+            setShowAllMissingHsn(false);
+            setError(missingHsnExportToast(groupedItems.length));
+            return;
+          }
+        } catch {
+          // If Validate is unavailable, preserve the original export refusal.
+        }
+      }
+
+      setMissingHsnItems(null);
+      setShowAllMissingHsn(false);
+      setError(shown.toast);
     } finally {
       if (id === requestId.current) setDownloading(null);
+    }
+  }
+
+  async function handleCheckMissingHsn() {
+    const id = ++requestId.current;
+    try {
+      setCheckingMissingHsn(true);
+      setError('');
+      setSuccess('');
+      const response = await api.get<Gstr1ValidationResult>(
+        '/ledgers/tax-ledger/gstr1/validate',
+        { params: { from_date: period.fromDate, to_date: period.toDate } },
+      );
+      if (id !== requestId.current) return;
+
+      const groupedItems = groupMissingHsnExportItems(response.data.errors);
+      if (groupedItems.length > 0) {
+        setMissingHsnItems(groupedItems);
+        setShowAllMissingHsn(false);
+        return;
+      }
+
+      setMissingHsnItems(null);
+      setShowAllMissingHsn(false);
+      const otherBlockingErrors = response.data.errors.some(
+        (issue) => issue.severity === 'error' && issue.code !== 'missing_hsn',
+      );
+      if (otherBlockingErrors) {
+        setError('HSN/SAC codes are done. Other problems still block the export. Press Back and run Validate.');
+      } else {
+        setSuccess('Every item has an HSN/SAC code. You can export now.');
+      }
+    } catch {
+      if (id === requestId.current) setError('Could not check. Try again.');
+    } finally {
+      if (id === requestId.current) setCheckingMissingHsn(false);
     }
   }
 
@@ -313,6 +386,15 @@ export default function Gstr1FilingPage() {
       </ScopeBar>
 
       {companyGstinError ? <CompanyGstinCallout message={companyGstinError} /> : null}
+      {missingHsnItems ? (
+        <Gstr1MissingHsnPanel
+          items={missingHsnItems}
+          showAll={showAllMissingHsn}
+          checking={checkingMissingHsn}
+          onToggleShowAll={() => setShowAllMissingHsn((current) => !current)}
+          onCheckAgain={() => { void handleCheckMissingHsn(); }}
+        />
+      ) : null}
 
       {step === 'select-period' ? (
         <section className="content-grid content-grid--single">
