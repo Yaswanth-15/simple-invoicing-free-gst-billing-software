@@ -114,11 +114,10 @@ export function supplierSerialRows(
 
     if (unit.status === 'void' && unit.purchase_invoice?.id === invoiceId) {
       const noteNumber = supplierReturnNoteNumber(unit.note);
-      const sentBackButUnnumbered = (unit.note ?? '').startsWith('Returned to supplier');
       return {
         serialNumber,
         tickable: false,
-        detail: noteNumber ? `Sent back on ${noteNumber}` : sentBackButUnnumbered ? 'Already sent back' : 'No longer in stock',
+        detail: noteNumber ? `Sent back on ${noteNumber}` : 'Already sent back',
       };
     }
 
