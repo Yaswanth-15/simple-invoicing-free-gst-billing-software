@@ -15,6 +15,8 @@ export const SERIALS_HEADING = 'Which ones are coming back?';
 export const SERIALS_HINT_EMPTY = 'Tick at least one to include it in this note. Credit qty follows what you tick.';
 export const SERIALS_HINT_TICKED = 'Credit qty follows what you tick.';
 export const SERIALS_ALL_RETURNED = 'Every unit on this bill has already been returned.';
+export const SUPPLIER_SERIALS_HEADING = 'Which ones are going back to the supplier?';
+export const SUPPLIER_SERIALS_NONE_AVAILABLE = 'None of the units on this bill can go back to the supplier.';
 export const SERIALS_LOAD_FAILED = "Couldn't load the serial numbers for this item.";
 
 /** One serial the bill sold, as the form shows it. */
@@ -44,9 +46,10 @@ export function isSerialReturnLine({
   trackSerials: boolean;
   item: Pick<InvoiceItem, 'serial_numbers' | 'serials_applied'>;
 }): boolean {
-  if (creditNoteType !== 'return' || direction !== 'outward') return false;
+  if (creditNoteType !== 'return') return false;
+  if (direction !== 'outward' && direction !== 'inward') return false;
   if (item.serials_applied === false) return false;
-  return trackSerials || (item.serial_numbers?.length ?? 0) > 0;
+  return trackSerials;
 }
 
 /** The credit note number a return stamped on a unit ("Returned on credit note CN-2026-002"). */
@@ -69,7 +72,7 @@ export function creditSerialRows(billSerials: string[], units: Serial[], invoice
   return billSerials.map((serialNumber) => {
     const unit = byNumber.get(serialNumber.toUpperCase());
     if (!unit) {
-      return { serialNumber, tickable: false, detail: null };
+      return { serialNumber, tickable: false, detail: 'No longer in stock' };
     }
     if (unit.status === 'sold' && unit.sales_invoice?.id === invoiceId) {
       return { serialNumber, tickable: true, detail: null };
@@ -84,6 +87,50 @@ export function creditSerialRows(billSerials: string[], units: Serial[], invoice
     const noteNumber = returnedOnNoteNumber(unit.note);
     return { serialNumber, tickable: false, detail: noteNumber ? `Returned on ${noteNumber}` : 'Already returned' };
   });
+}
+
+/** The purchase bill's serials, with the current state of each physical unit. */
+export function supplierSerialRows(
+  billSerials: string[],
+  units: Serial[],
+  invoiceId: number,
+): CreditSerialRow[] {
+  const byNumber = new Map(units.map((unit) => [unit.serial_number.toUpperCase(), unit]));
+  return billSerials.map((serialNumber) => {
+    const unit = byNumber.get(serialNumber.toUpperCase());
+    if (!unit) {
+      return { serialNumber, tickable: false, detail: 'No longer in stock' };
+    }
+
+    if (unit.status === 'sold' && unit.sales_invoice) {
+      return {
+        serialNumber,
+        tickable: false,
+        detail: `Now sold on ${unit.sales_invoice.invoice_number || `#${unit.sales_invoice.id}`}`,
+      };
+    }
+
+    if (unit.status === 'in_stock' && unit.purchase_invoice?.id === invoiceId) {
+      return { serialNumber, tickable: true, detail: null };
+    }
+
+    if (unit.status === 'void' && unit.purchase_invoice?.id === invoiceId) {
+      const noteNumber = supplierReturnNoteNumber(unit.note);
+      return {
+        serialNumber,
+        tickable: false,
+        detail: noteNumber ? `Sent back on ${noteNumber}` : 'Already sent back',
+      };
+    }
+
+    return { serialNumber, tickable: false, detail: 'No longer in stock' };
+  });
+}
+
+/** The number of the supplier credit note that sent a serial back out. */
+export function supplierReturnNoteNumber(note: string | null | undefined): string | null {
+  const match = /^Returned to supplier on credit note (\\S+)$/.exec((note ?? '').trim());
+  return match ? match[1] : null;
 }
 
 /** The ticks that are still allowed once the list has been refreshed. */
@@ -114,6 +161,16 @@ export function refusedSerial(message: string, lineSerials: string[]): string | 
 
 export function refusedSerialMessage(serialNumber: string): string {
   return `${serialNumber} can't be returned: it was already returned on another note. The list is updated; tick the ones coming back.`;
+}
+
+/** Supplier wording for a server refusal of one of the selected serials. */
+export function refusedSupplierSerialMessage(serialNumber: string, serverMessage: string): string {
+  const soldMatch = /has already been sold(?: on (\\S+))?/.exec(serverMessage);
+  if (soldMatch) {
+    const invoice = soldMatch[1] || 'a customer';
+    return `${serialNumber} can't go back to the supplier: it was sold on ${invoice}. Cancel that sale first. The list is updated; tick the ones going back.`;
+  }
+  return `${serialNumber} can't go back to the supplier: it was already sent back on another note. The list is updated; tick the ones going back.`;
 }
 
 type ReturnLine = {
