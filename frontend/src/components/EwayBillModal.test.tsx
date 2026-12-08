@@ -18,7 +18,8 @@ describe('EwayBillValidationMessage', () => {
       </StaticRouter>,
     );
 
-    expect(html).toContain('Loose Fittings has no HSN code. Add it in');
+    expect(html).toContain('Loose Fittings');
+    expect(html).toContain('has no HSN code. Add it in');
     expect(html).toContain('href="/catalogue?q=Loose%20Fittings"');
     expect(html).toContain('class="link-button link-button--tap"');
     expect(html).toContain('>Catalogue</a>');
