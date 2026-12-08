@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FilePlus2, Plus } from 'lucide-react';
+import { FilePlus2, Lock, Plus } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { cancelCreditNote, createCreditNote, listCreditNotes } from '../api/creditNotes';
 import api, { getApiErrorMessage } from '../api/client';
@@ -17,6 +18,15 @@ import { creditLineError } from '../utils/creditLineError';
 import useDebouncedValue from '../hooks/useDebouncedValue';
 import { focusAfterCancelDialog } from '../utils/creditNoteCancelFocus';
 import CreditNotesList from './credit-notes/CreditNotesList';
+import CreditNoteSerialPicker from './credit-notes/CreditNoteSerialPicker';
+import { serialQueryKeys } from '../features/serials/queryKeys';
+import {
+  isSerialReturnLine,
+  refusedSerial,
+  refusedSerialMessage,
+  returnLineQuantity,
+  returnPayloadItems,
+} from '../utils/creditNoteSerials';
 import { invoiceCreditStatusMeta } from '../common/invoiceCreditStatus';
 import type {
   CompanyProfile,
@@ -49,6 +59,8 @@ type SelectedLineItem = {
   productName: string;
   wholeQuantity: boolean;
   quantityKey: string;
+  /** A return of a serial-tracked item: the quantity is the serials ticked (#1603). */
+  serialLine: boolean;
 };
 
 const createCreditNoteTypeLabels: Record<'return' | 'discount', string> = {
@@ -93,6 +105,11 @@ export default function CreditNotesPage() {
   const [lineTouched, setLineTouched] = useState<Record<string, boolean>>({});
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [discountAmounts, setDiscountAmounts] = useState<Record<string, string>>({});
+  // The serials ticked on each serial-tracked return line, keyed like quantities (#1603).
+  const [serialTicks, setSerialTicks] = useState<Record<string, string[]>>({});
+  // The server's refusal of a serial, shown under that line's list.
+  const [serialErrors, setSerialErrors] = useState<Record<string, string>>({});
+  const queryClient = useQueryClient();
   // The note date is required and cannot be in the future (#1089); the form is
   // noValidate, so both are checked on submit and shown under the field.
   const [dateError, setDateError] = useState<string | null>(null);
@@ -161,6 +178,9 @@ export default function CreditNotesPage() {
   function closeForm() {
     if (submitting) return;
     setFormOpen(false);
+    // The units' states are read again next time, so no tick outlives the dialog.
+    setSerialTicks({});
+    setSerialErrors({});
     if (searchParams.has('ledger') || searchParams.has('invoice')) {
       const next = new URLSearchParams(searchParams);
       next.delete('ledger');
@@ -394,6 +414,12 @@ export default function CreditNotesPage() {
       );
       return Object.fromEntries(Object.entries(current).filter(([key]) => allowedKeys.has(key)));
     });
+    setSerialTicks((current) => {
+      const allowedKeys = new Set(
+        filteredInvoices.flatMap((invoice) => invoice.items.map((item) => createQuantityKey(invoice.id, item.id)))
+      );
+      return Object.fromEntries(Object.entries(current).filter(([key]) => allowedKeys.has(key)));
+    });
   }, [filteredInvoices, loadingBootstrap, selectedLedgerId]);
 
   useEffect(() => {
@@ -430,10 +456,16 @@ export default function CreditNotesPage() {
             productName: matchedProduct?.name || `Product #${item.product_id}`,
             wholeQuantity: matchedProduct?.allow_decimal === false || matchedProduct?.track_serials === true,
             quantityKey: createQuantityKey(invoice.id, item.id),
+            serialLine: isSerialReturnLine({
+              creditNoteType,
+              direction,
+              trackSerials: matchedProduct?.track_serials === true,
+              item,
+            }),
           };
         })
       );
-  }, [filteredInvoices, products, selectedInvoiceMap]);
+  }, [creditNoteType, direction, filteredInvoices, products, selectedInvoiceMap]);
 
   const payloadItems = useMemo(() => {
     if (creditNoteType === 'discount') {
@@ -446,14 +478,18 @@ export default function CreditNotesPage() {
         .filter((line) => Number.isFinite(line.discount_amount_inclusive) && line.discount_amount_inclusive > 0);
     }
 
-    return selectedLineItems
-      .map((line) => ({
-        invoice_id: line.invoice.id,
-        invoice_item_id: line.item.id,
-        quantity: Number(quantities[line.quantityKey] || 0),
-      }))
-      .filter((line) => Number.isFinite(line.quantity) && line.quantity > 0);
-  }, [creditNoteType, discountAmounts, quantities, selectedLineItems]);
+    // A serial line sends the serials ticked and their count (#1603).
+    return returnPayloadItems(
+      selectedLineItems.map((line) => ({
+        invoiceId: line.invoice.id,
+        invoiceItemId: line.item.id,
+        quantityKey: line.quantityKey,
+        serialLine: line.serialLine,
+      })),
+      quantities,
+      serialTicks,
+    );
+  }, [creditNoteType, discountAmounts, quantities, selectedLineItems, serialTicks]);
 
   // What each selected line billed, which is the most notes can credit against it.
   const billedLineTotals = useMemo(() => {
@@ -475,8 +511,8 @@ export default function CreditNotesPage() {
       const billed = billedLineTotals.get(line.quantityKey) ?? line.item.line_total;
       return creditLineError('discount', discountAmounts[line.quantityKey] ?? '', billed, (n) => formatCurrency(n, currencyCode), { maxDecimals: 2 });
     }
-    return creditLineError('quantity', quantities[line.quantityKey] ?? '', line.item.quantity, String, line.wholeQuantity ? { whole: true } : { maxDecimals: 3 });
-  }, [billedLineTotals, creditNoteType, currencyCode, discountAmounts, quantities]);
+    return creditLineError('quantity', returnLineQuantity(line, quantities, serialTicks), line.item.quantity, String, line.wholeQuantity ? { whole: true } : { maxDecimals: 3 });
+  }, [billedLineTotals, creditNoteType, currencyCode, discountAmounts, quantities, serialTicks]);
 
   const previewTotal = useMemo(() => {
     if (creditNoteType === 'discount') {
@@ -501,9 +537,9 @@ export default function CreditNotesPage() {
       .map((line) => ({
         invoice: line.invoice,
         item: line.item,
-        quantity: Number(quantities[line.quantityKey] || 0),
+        quantity: Number(returnLineQuantity(line, quantities, serialTicks) || 0),
       })));
-  }, [creditNoteType, discountAmounts, lineError, quantities, selectedLineItems]);
+  }, [creditNoteType, discountAmounts, lineError, quantities, selectedLineItems, serialTicks]);
 
   const discountPreviewSplit = useMemo(() => {
     if (creditNoteType !== 'discount') {
@@ -538,11 +574,25 @@ export default function CreditNotesPage() {
   const resetLineAmounts = useCallback(() => {
     setQuantities({});
     setDiscountAmounts({});
+    setSerialTicks({});
+    setSerialErrors({});
     setLineTouched({});
     setSubmitAttempted(false);
     // The state setters are stable (useState), but the hooks lint rule wants
     // them listed so the memoization is provably preserved.
-  }, [setQuantities, setDiscountAmounts, setLineTouched, setSubmitAttempted]);
+  }, [setQuantities, setDiscountAmounts, setSerialTicks, setSerialErrors, setLineTouched, setSubmitAttempted]);
+
+  const handleSerialTicks = useCallback((quantityKey: string, picked: string[], refreshed = false) => {
+    setSerialTicks((current) => ({ ...current, [quantityKey]: picked }));
+    // The user's own tick answers the refusal shown under the list; unticking a
+    // unit the refresh found returned is part of showing that refusal.
+    if (refreshed) return;
+    setSerialErrors((current) => (
+      current[quantityKey] === undefined
+        ? current
+        : Object.fromEntries(Object.entries(current).filter(([key]) => key !== quantityKey))
+    ));
+  }, [setSerialTicks, setSerialErrors]);
 
   // Nothing is filed for an inward note, so its date moves no return.
   const backdatedWarning = direction === 'outward' ? backdatedNoteWarning(creditNoteDate, today) : null;
@@ -583,6 +633,20 @@ export default function CreditNotesPage() {
           return next;
         });
         setLineTouched((existing) => {
+          const next = { ...existing };
+          Object.keys(next)
+            .filter((key) => key.startsWith(`${invoiceId}:`))
+            .forEach((key) => delete next[key]);
+          return next;
+        });
+        setSerialTicks((existing) => {
+          const next = { ...existing };
+          Object.keys(next)
+            .filter((key) => key.startsWith(`${invoiceId}:`))
+            .forEach((key) => delete next[key]);
+          return next;
+        });
+        setSerialErrors((existing) => {
           const next = { ...existing };
           Object.keys(next)
             .filter((key) => key.startsWith(`${invoiceId}:`))
@@ -672,13 +736,27 @@ export default function CreditNotesPage() {
       setCreditNoteDateChoice(null);
       setRefreshKey((value) => value + 1);
       setFormOpen(false);
+      // Returned units are back in stock: every serial list must read them again.
+      void queryClient.invalidateQueries({ queryKey: serialQueryKeys.all });
       const next = new URLSearchParams(searchParams);
       next.delete('ledger');
       next.delete('invoice');
       setSearchParams(next, { replace: true });
       setAllInvoices((await fetchInvoices()).data.items);
     } catch (err) {
-      setError(getApiErrorMessage(err, 'Unable to create credit note'));
+      const message = getApiErrorMessage(err, 'Unable to create credit note');
+      // A refused serial of a line on screen shows under that line's list, which
+      // is read again so the unit shows why; anything else stays a toast (#1603).
+      const refusedLine = selectedLineItems.find((line) => (
+        line.serialLine && refusedSerial(message, serialTicks[line.quantityKey] ?? []) !== null
+      ));
+      const refused = refusedLine ? refusedSerial(message, serialTicks[refusedLine.quantityKey] ?? []) : null;
+      if (refusedLine && refused) {
+        setSerialErrors((current) => ({ ...current, [refusedLine.quantityKey]: refusedSerialMessage(refused) }));
+        void queryClient.invalidateQueries({ queryKey: serialQueryKeys.allUnits(refusedLine.item.product_id) });
+      } else {
+        setError(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -1113,6 +1191,7 @@ export default function CreditNotesPage() {
                         <label>
                           <span style={{ display: 'block', marginBottom: '4px' }}>
                             {creditNoteType === 'discount' ? 'Discount (incl tax)' : 'Credit qty'}
+                            {line.serialLine ? <Lock size={11} className="field__lock" aria-hidden="true" /> : null}
                           </span>
                           <input
                             className="input"
@@ -1121,7 +1200,12 @@ export default function CreditNotesPage() {
                             max={creditNoteType === 'discount' ? billedLineTotal : line.item.quantity}
                             step={creditNoteType === 'discount' ? '0.01' : line.wholeQuantity ? '1' : '0.001'}
                             id={`credit-line-input-${lineIndex}`}
-                            value={creditNoteType === 'discount' ? (discountAmounts[line.quantityKey] || '') : (quantities[line.quantityKey] || '')}
+                            // A serial line's quantity is the serials ticked below (#1603).
+                            disabled={line.serialLine}
+                            title={line.serialLine ? 'Credit qty follows the serial numbers you tick' : undefined}
+                            value={creditNoteType === 'discount'
+                              ? (discountAmounts[line.quantityKey] || '')
+                              : returnLineQuantity(line, quantities, serialTicks)}
                             aria-invalid={errorShown ? 'true' : undefined}
                             aria-describedby={errorShown ? `credit-line-error-${lineIndex}` : undefined}
                             onBlur={() => setLineTouched((current) => ({ ...current, [line.quantityKey]: true }))}
@@ -1146,6 +1230,17 @@ export default function CreditNotesPage() {
                           <p className="field-error credit-line__error" id={`credit-line-error-${lineIndex}`} role="alert">
                             {error}
                           </p>
+                        ) : null}
+                        {line.serialLine ? (
+                          <CreditNoteSerialPicker
+                            idPrefix={`credit-line-serials-${lineIndex}`}
+                            productId={line.item.product_id}
+                            invoiceId={line.invoice.id}
+                            billSerials={line.item.serial_numbers ?? []}
+                            picked={serialTicks[line.quantityKey] ?? []}
+                            error={serialErrors[line.quantityKey] ?? null}
+                            onChange={(picked, refreshed) => handleSerialTicks(line.quantityKey, picked, refreshed)}
+                          />
                         ) : null}
                       </div>
                       );
