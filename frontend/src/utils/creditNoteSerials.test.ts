@@ -123,8 +123,11 @@ describe('isSerialReturnLine (issue 1603)', () => {
     expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: true, item: { serial_numbers: [], serials_applied: false } })).toBe(false);
   });
 
-  it('follows the bill when the product is not in the loaded list, and skips untracked products', () => {
-    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: false, item })).toBe(true);
+  it('uses the editable quantity when tracking has since been switched off, even if the bill retains serials', () => {
+    expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: false, item })).toBe(false);
+  });
+
+  it('keeps the editable quantity for an untracked product with no serials', () => {
     expect(isSerialReturnLine({ creditNoteType: 'return', direction: 'outward', trackSerials: false, item: { serial_numbers: [] } })).toBe(false);
   });
 });
