@@ -13,11 +13,12 @@ function item(index: number, itemName = `Product ${index}`): MissingHsnExportIte
   };
 }
 
-function render(items: MissingHsnExportItem[], showAll = false) {
+function render(items: MissingHsnExportItem[], showAll = false, otherBlockingErrors = false) {
   return renderToStaticMarkup(
     <StaticRouter location="/gstr1">
       <Gstr1MissingHsnPanel
         items={items}
+        otherBlockingErrors={otherBlockingErrors}
         showAll={showAll}
         checking={false}
         onToggleShowAll={() => undefined}
@@ -34,6 +35,11 @@ describe('Gstr1MissingHsnPanel', () => {
     expect(html).toContain('href="/catalogue?product_id=1"');
     expect(html).toContain('aria-label="Edit Product 1 (opens in a new tab)"');
     expect(html).not.toContain('Show all');
+  });
+
+  test('explains when additional validation errors also block export', () => {
+    const html = render([item(1)], false, true);
+    expect(html).toContain('Other problems also block the export. After the HSN/SAC codes, press Back and run Validate.');
   });
 
   test('shows five rows and no expansion control for exactly five items', () => {
