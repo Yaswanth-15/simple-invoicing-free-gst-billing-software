@@ -4,6 +4,7 @@ import type { MissingHsnExportItem } from '../utils/gstr1MissingHsn';
 
 type Props = {
   items: MissingHsnExportItem[];
+  otherBlockingErrors?: boolean;
   showAll: boolean;
   checking: boolean;
   onToggleShowAll: () => void;
@@ -18,6 +19,7 @@ function billsLabel(invoiceNumbers: string[]): string {
 
 export default function Gstr1MissingHsnPanel({
   items,
+  otherBlockingErrors = false,
   showAll,
   checking,
   onToggleShowAll,
@@ -43,6 +45,11 @@ export default function Gstr1MissingHsnPanel({
         Add HSN/SAC to {count} {count === 1 ? 'item' : 'items'} before exporting
       </h2>
       <p className="gstr1-missing-hsn-panel__intro">Open each item and save its HSN/SAC code.</p>
+      {otherBlockingErrors ? (
+        <p className="gstr1-missing-hsn-panel__other-errors">
+          Other problems also block the export. After the HSN/SAC codes, press Back and run Validate.
+        </p>
+      ) : null}
 
       <ul className="gstr1-missing-hsn-list">
         {visibleItems.map((item) => (
@@ -87,8 +94,7 @@ export default function Gstr1MissingHsnPanel({
       <p className="gstr1-missing-hsn-panel__footer">Then open each bill and save it again.</p>
       <button
         type="button"
-        className="button button--secondary"
-        style={{ minHeight: '44px' }}
+        className="button button--secondary gstr1-missing-hsn-check"
         onClick={onCheckAgain}
         disabled={checking}
       >
