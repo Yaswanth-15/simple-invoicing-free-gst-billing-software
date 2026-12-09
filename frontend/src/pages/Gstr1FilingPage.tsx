@@ -70,6 +70,7 @@ export default function Gstr1FilingPage() {
     setError('');
     setCompanyGstinError('');
     setMissingHsnItems(null);
+    setMissingHsnHasOtherBlockingErrors(false);
     setShowAllMissingHsn(false);
     setCheckingMissingHsn(false);
     setSuccess('');
