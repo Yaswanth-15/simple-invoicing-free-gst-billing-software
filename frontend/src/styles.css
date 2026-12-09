@@ -2348,6 +2348,13 @@ input[type='radio'] {
   transform: none;
 }
 
+.button[aria-disabled="true"] {
+  opacity: 0.45;
+  filter: saturate(0.35);
+  cursor: not-allowed;
+  transform: none;
+}
+
 .button:disabled.is-busy {
   /* Busy is not dead: a button waiting on the server keeps its colour (#963). */
   opacity: 1;
@@ -3508,6 +3515,27 @@ a.invoice-row {
 .invoice-row__actions-group {
   display: flex;
   gap: 4px;
+}
+
+.invoice-row__actions-group--restricted {
+  flex-wrap: wrap;
+}
+
+.invoice-row__actions-group--restricted > .table-subtext {
+  flex-basis: 100%;
+}
+
+@media (min-width: 721px) {
+  .invoice-row__actions-group--restricted {
+    flex-direction: column;
+    align-items: flex-end;
+    max-width: 180px;
+    text-align: right;
+  }
+
+  .invoice-row__actions-group--restricted > .table-subtext {
+    flex-basis: auto;
+  }
 }
 
 .invoice-row__aside {
@@ -11370,6 +11398,70 @@ a.ledger-chip:focus-visible {
   }
 }
 
+/* The serials of a serial-tracked return line (#1603): the units that went out
+   on this bill, ticked to say which ones came back. Full width under the line's
+   name / total / Credit qty row; the rows reuse the serial picker's classes. */
+.credit-serials {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Floated so the counter can sit on the heading's line: a legend does not
+   take part in the fieldset's flex or grid layout. */
+.credit-serials__legend {
+  float: left;
+  /* Room for the counter on the right, so a long heading wraps beside it. */
+  max-width: calc(100% - 7.5rem);
+  padding: 0;
+  font-weight: 700;
+}
+
+.credit-serials__count {
+  float: right;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.credit-serials__list,
+.credit-serials__status {
+  clear: both;
+}
+
+.credit-serials__list {
+  padding-top: 8px;
+}
+
+.credit-serials > p {
+  margin: 8px 0 0;
+}
+
+.credit-serials__hint {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.credit-serials .serial-picker__row.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 720px) {
+  /* The picker's rows stack to one column on a phone; here the checkbox keeps
+     its column and the reason goes on a second line under the number. */
+  .credit-serials .serial-picker__row {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: 0;
+    min-height: 44px;
+  }
+
+  .credit-serials .serial-picker__meta {
+    grid-column: 2;
+  }
+}
+
 .credit-notes-cards {
   display: none;
 }
@@ -12588,6 +12680,19 @@ a.ledger-chip:focus-visible {
     min-height: 44px;
   }
 }
+
+/* GSTR-1 validation results (#1602): after a check that starts by itself the heading is
+   scrolled to the top, so keep it just under the sticky app header and, from 721px up,
+   the sticky scope bar (on a phone the scope bar scrolls away with the page). */
+.gstr1-results-title {
+  scroll-margin-top: calc(var(--app-header-height) + var(--scope-bar-h, 0px) + 8px);
+}
+@media (max-width: 720px) {
+  .gstr1-results-title {
+    scroll-margin-top: calc(var(--app-header-height) + 8px);
+  }
+}
+
 /* The inline Catalogue destination is emphasized without changing its line box. */
 .eway-bill-validation-message__catalogue-link {
   font-weight: 800;
