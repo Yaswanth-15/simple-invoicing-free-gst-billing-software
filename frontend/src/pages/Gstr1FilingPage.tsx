@@ -168,6 +168,7 @@ export default function Gstr1FilingPage() {
   async function handleDownload(format: 'json' | 'csv' | 'pdf') {
     const id = ++requestId.current;
     setMissingHsnItems(null);
+    setMissingHsnHasOtherBlockingErrors(false);
     setShowAllMissingHsn(false);
     setCheckingMissingHsn(false);
     try {
