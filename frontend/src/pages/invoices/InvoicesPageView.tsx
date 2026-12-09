@@ -2583,6 +2583,7 @@ export default function InvoicesPage() {
       <StatusToasts
         error={feedbackError || error}
         success={success || feedbackSuccess}
+        successDurationMs={(success || feedbackSuccess).includes('⚠️') ? 10_000 : undefined}
         onClearError={() => {
           setError('');
           clearFeedbackError();
