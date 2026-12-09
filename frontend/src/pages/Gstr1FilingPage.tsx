@@ -197,18 +197,19 @@ export default function Gstr1FilingPage() {
         return;
       }
 
-      if (format === 'json' || format === 'csv') {
+      if ((format === 'json' || format === 'csv') && getHttpStatusCode(err) === 400) {
         try {
           const validationResponse = await api.get<Gstr1ValidationResult>(
             '/ledgers/tax-ledger/gstr1/validate',
             { params: { from_date: period.fromDate, to_date: period.toDate } },
           );
           if (id !== requestId.current) return;
-          const groupedItems = groupMissingHsnExportItems(validationResponse.data.errors);
-          if (groupedItems.length > 0) {
-            setMissingHsnItems(groupedItems);
+          const panel = missingHsnExportPanelState(400, validationResponse.data.errors);
+          if (panel) {
+            setMissingHsnItems(panel.items);
+            setMissingHsnHasOtherBlockingErrors(panel.hasOtherBlockingErrors);
             setShowAllMissingHsn(false);
-            setError(missingHsnExportToast(groupedItems.length));
+            setError(missingHsnExportToast(panel.items.length));
             return;
           }
         } catch {
