@@ -89,7 +89,7 @@ describe('Gstr1MissingHsnPanel', () => {
     const html = render([item(9, longName)]);
     expect(html).toContain(`title="${longName}"`);
     expect(html).toContain(`aria-label="Edit ${longName} (opens in a new tab)"`);
-    expect(html).toContain('min-height:44px');
+    expect(html).toContain('class="gstr1-missing-hsn-row__name"');
   });
 
   test('keeps the check action disabled and labelled while a check is running', () => {
