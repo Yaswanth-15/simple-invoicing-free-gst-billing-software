@@ -239,17 +239,17 @@ export default function Gstr1FilingPage() {
       if (id !== requestId.current) return;
 
       const groupedItems = groupMissingHsnExportItems(response.data.errors);
+      const otherBlockingErrors = hasOtherBlockingGstr1Errors(response.data.errors);
       if (groupedItems.length > 0) {
         setMissingHsnItems(groupedItems);
+        setMissingHsnHasOtherBlockingErrors(otherBlockingErrors);
         setShowAllMissingHsn(false);
         return;
       }
 
       setMissingHsnItems(null);
+      setMissingHsnHasOtherBlockingErrors(false);
       setShowAllMissingHsn(false);
-      const otherBlockingErrors = response.data.errors.some(
-        (issue) => issue.severity === 'error' && issue.code !== 'missing_hsn',
-      );
       if (otherBlockingErrors) {
         setError('HSN/SAC codes are done. Other problems still block the export. Press Back and run Validate.');
       } else {
@@ -401,6 +401,7 @@ export default function Gstr1FilingPage() {
       {missingHsnItems ? (
         <Gstr1MissingHsnPanel
           items={missingHsnItems}
+          otherBlockingErrors={missingHsnHasOtherBlockingErrors}
           showAll={showAllMissingHsn}
           checking={checkingMissingHsn}
           onToggleShowAll={() => setShowAllMissingHsn((current) => !current)}
