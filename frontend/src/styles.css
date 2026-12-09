@@ -12588,3 +12588,9 @@ a.ledger-chip:focus-visible {
     min-height: 44px;
   }
 }
+/* The inline Catalogue destination is emphasized without changing its line box. */
+.eway-bill-validation-message__catalogue-link {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
