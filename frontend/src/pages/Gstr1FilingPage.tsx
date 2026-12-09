@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api, { getApiErrorDetails, getApiErrorMessage } from '../api/client';
 import StatusToasts from '../components/StatusToasts';
 import Gstr1MissingHsnPanel from '../components/Gstr1MissingHsnPanel';
@@ -11,8 +11,9 @@ import DateRangePresets from '../components/DateRangePresets';
 import Gstr1HsnSummary from '../components/Gstr1HsnSummary';
 import { useFY } from '../context/FYContext';
 import type { CompanyProfile, Gstr1Summary, Gstr1ValidationError, Gstr1ValidationResult } from '../types/api';
-import formatCurrency from '../utils/formatting';
+import formatCurrency, { formatDate } from '../utils/formatting';
 import { defaultFilingPeriod } from '../utils/dateRanges';
+import { isUsableGstr1Period, readGstr1Params, writeGstr1Params, type Gstr1Step } from '../utils/gstr1Url';
 import { zeroRateSalesNote } from '../utils/gstr1Notes';
 import { downloadErrorDisplay } from '../utils/gstr1Errors';
 import {
@@ -26,8 +27,6 @@ import {
 import { worksheetPresets } from '../features/gstr3b/period';
 import { COMPANY_GSTIN_PATH } from '../utils/companySetup';
 
-type Gstr1Step = 'select-period' | 'validate' | 'summary';
-
 const STEPS: { key: Gstr1Step; label: string }[] = [
   { key: 'select-period', label: 'Period' },
   { key: 'validate', label: 'Validate' },
@@ -36,17 +35,25 @@ const STEPS: { key: Gstr1Step; label: string }[] = [
 
 export default function Gstr1FilingPage() {
   const { activeFY } = useFY();
+  // The step and the period live in the address (#1602), so browser Back, reload and a
+  // shared link return to the same place and check again by themselves.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlParams = useMemo(() => readGstr1Params(searchParams.toString()), [searchParams]);
+  const step: Gstr1Step = urlParams.step;
 
-  const [period, setPeriod] = useState(() => defaultFilingPeriod(activeFY));
+  const [defaultPeriod, setDefaultPeriod] = useState(() => defaultFilingPeriod(activeFY));
+  // The dates in the address win over Last month and over the financial-year default.
+  const period = urlParams.period ?? defaultPeriod;
   const filingPresets = useMemo(() => worksheetPresets(), []);
-  const periodEdited = useRef(false);
-  const [step, setStep] = useState<Gstr1Step>('select-period');
+  const periodEdited = useRef(urlParams.period !== null);
   const [validation, setValidation] = useState<Gstr1ValidationResult | null>(null);
   const [summary, setSummary] = useState<Gstr1Summary | null>(null);
   const [company, setCompany] = useState<CompanyProfile | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(step !== 'select-period');
+  const [checkFailed, setCheckFailed] = useState(false);
   const [downloading, setDownloading] = useState<'json' | 'csv' | 'pdf' | null>(null);
   const [error, setError] = useState('');
+  const [periodError, setPeriodError] = useState('');
   // An export refused for the company GSTIN: shown with a link to fix it, not as a toast.
   const [companyGstinError, setCompanyGstinError] = useState('');
   const [missingHsnItems, setMissingHsnItems] = useState<MissingHsnExportItem[] | null>(null);
@@ -56,16 +63,23 @@ export default function Gstr1FilingPage() {
   const [paper, setPaper, requestPaper] = usePaperChoice(true);
   const [success, setSuccess] = useState('');
   const requestId = useRef(0);
+  // The address a button just sent the page to: that check shows its toasts. Any other
+  // check (opening the page, Back, reload) is silent, because the owner has seen them.
+  const manualKey = useRef('');
+  const scrollToResults = useRef(false);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
 
   const activeCurrencyCode = company?.currency_code || 'INR';
+  const stepKey = `${step}|${period.fromDate}|${period.toDate}`;
+  const previousStepKey = useRef(stepKey);
 
   const reset = useCallback(() => {
     // Invalidate every pending result, error and finally handler together.
     requestId.current += 1;
-    setStep('select-period');
     setValidation(null);
     setSummary(null);
     setLoading(false);
+    setCheckFailed(false);
     setDownloading(null);
     setError('');
     setCompanyGstinError('');
@@ -86,27 +100,42 @@ export default function Gstr1FilingPage() {
 
   useEffect(() => {
     // Financial years can load after someone has already set the dates.
-    if (!periodEdited.current) {
-      setPeriod(defaultFilingPeriod(activeFY));
-      reset();
-    }
-  }, [activeFY, reset]);
+    if (!periodEdited.current) setDefaultPeriod(defaultFilingPeriod(activeFY));
+  }, [activeFY]);
 
   // A return is a statement about one period, so a validation pass or a summary
   // belongs to the period it was run for. Moving the dates has to discard both
   // rather than leave last period's figures on screen under this period's
-  // heading.
+  // heading. It also goes back to step 1, in place (no new history entry).
   function changePeriod(next: { fromDate: string; toDate: string }) {
     periodEdited.current = true;
-    setPeriod(next);
+    setPeriodError('');
+    setDefaultPeriod(next);
     reset();
+    setSearchParams(writeGstr1Params(next), { replace: true });
   }
 
-  async function handleValidate() {
+  function goToStep(next: Gstr1Step) {
+    if (!isUsableGstr1Period(period)) {
+      setPeriodError('Choose a From date on or before the To date.');
+      return;
+    }
+    setPeriodError('');
+    manualKey.current = `${next}|${period.fromDate}|${period.toDate}`;
+    setSearchParams(writeGstr1Params({ ...period, step: next }));
+  }
+
+  function goBack() {
+    reset();
+    setSearchParams(writeGstr1Params(period));
+  }
+
+  const runValidate = useCallback(async (from: string, to: string, quiet: boolean) => {
     const id = ++requestId.current;
     try {
       setLoading(true);
       setError('');
+      setCheckFailed(false);
       setCompanyGstinError('');
       setSuccess('');
       setValidation(null);
@@ -114,15 +143,13 @@ export default function Gstr1FilingPage() {
 
       const response = await api.get<Gstr1ValidationResult>(
         '/ledgers/tax-ledger/gstr1/validate',
-        { params: { from_date: period.fromDate, to_date: period.toDate } },
+        { params: { from_date: from, to_date: to } },
       );
       if (id !== requestId.current) return;
+      if (quiet) scrollToResults.current = true;
       setValidation(response.data);
-      // Always move to the results step so validation errors (or the all-clear)
-      // are rendered. Previously we only advanced on success, so an invalid
-      // result left the user on the period screen with nothing shown.
-      setStep('validate');
 
+      if (quiet) return;
       if (response.data.status === 'valid') {
         setSuccess('Validation passed. You can now view the filing summary.');
       } else {
@@ -135,24 +162,29 @@ export default function Gstr1FilingPage() {
       }
     } catch (err) {
       if (id === requestId.current) {
-        setError(getApiErrorMessage(err, 'Unable to validate GSTR-1 data'));
+        setCheckFailed(true);
+        if (!quiet) setError(getApiErrorMessage(err, 'Unable to validate GSTR-1 data'));
       }
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current) {
+        setLoading(false);
+        manualKey.current = '';
+      }
     }
-  }
+  }, []);
 
-  async function handleSummary() {
+  const runSummary = useCallback(async (from: string, to: string) => {
     const id = ++requestId.current;
-    setStep('summary');
     try {
       setLoading(true);
       setError('');
       setCompanyGstinError('');
       setSuccess('');
+      setValidation(null);
+      setSummary(null);
       const response = await api.get<Gstr1Summary>(
         '/ledgers/tax-ledger/gstr1/summary',
-        { params: { from_date: period.fromDate, to_date: period.toDate } },
+        { params: { from_date: from, to_date: to } },
       );
       if (id !== requestId.current) return;
       setSummary(response.data);
@@ -161,9 +193,42 @@ export default function Gstr1FilingPage() {
         setError(getApiErrorMessage(err, 'Unable to load GSTR-1 summary'));
       }
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current) {
+        setLoading(false);
+        manualKey.current = '';
+      }
     }
-  }
+  }, []);
+
+  // The address decides what runs: arriving on step 2 or 3 (a button, Back, reload, a
+  // link) asks the server again, so the list is always current. Leaving for step 1
+  // drops whatever was loaded.
+  useEffect(() => {
+    if (previousStepKey.current !== stepKey) {
+      previousStepKey.current = stepKey;
+      setMissingHsnItems(null);
+      setMissingHsnHasOtherBlockingErrors(false);
+      setShowAllMissingHsn(false);
+      setCheckingMissingHsn(false);
+    }
+    const [nextStep, from, to] = stepKey.split('|');
+    if (nextStep === 'select-period') {
+      reset();
+      return;
+    }
+    const quiet = manualKey.current !== stepKey;
+    if (nextStep === 'validate') void runValidate(from, to, quiet);
+    else void runSummary(from, to);
+  }, [stepKey, reset, runValidate, runSummary]);
+
+  // After a check that started by itself, bring the results to the top: on a phone the
+  // date bar fills the first screen, so the owner would land with no list in view.
+  useEffect(() => {
+    if (validation && scrollToResults.current) {
+      scrollToResults.current = false;
+      resultsHeading.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [validation]);
 
   async function handleDownload(format: 'json' | 'csv' | 'pdf') {
     const id = ++requestId.current;
@@ -219,6 +284,7 @@ export default function Gstr1FilingPage() {
       }
 
       setMissingHsnItems(null);
+      setMissingHsnHasOtherBlockingErrors(false);
       setShowAllMissingHsn(false);
       setError(shown.toast);
     } finally {
@@ -311,7 +377,7 @@ export default function Gstr1FilingPage() {
                 <button
                   type="button"
                   className="button button--primary button--small"
-                  onClick={() => { void handleValidate(); }}
+                  onClick={() => goToStep('validate')}
                   disabled={loading}
                 >
                   {loading ? 'Validating…' : 'Validate & proceed'}
@@ -319,7 +385,7 @@ export default function Gstr1FilingPage() {
                 <button
                   type="button"
                   className="button button--ghost button--small"
-                  onClick={() => { void handleSummary(); }}
+                  onClick={() => goToStep('summary')}
                   disabled={loading}
                 >
                   Skip validation
@@ -329,14 +395,14 @@ export default function Gstr1FilingPage() {
 
             {step === 'validate' ? (
               <>
-                <button type="button" className="button button--ghost button--small" onClick={reset}>
+                <button type="button" className="button button--ghost button--small" onClick={goBack}>
                   Back
                 </button>
                 {validation?.status === 'valid' ? (
                   <button
                     type="button"
                     className="button button--primary button--small"
-                    onClick={() => { void handleSummary(); }}
+                    onClick={() => goToStep('summary')}
                   >
                     View summary
                   </button>
@@ -344,7 +410,7 @@ export default function Gstr1FilingPage() {
                   <button
                     type="button"
                     className="button button--secondary button--small"
-                    onClick={() => { void handleValidate(); }}
+                    onClick={() => { void runValidate(period.fromDate, period.toDate, false); }}
                     disabled={loading}
                   >
                     {loading ? 'Re-checking…' : 'Re-run validation'}
@@ -355,7 +421,7 @@ export default function Gstr1FilingPage() {
 
             {step === 'summary' ? (
               <>
-                <button type="button" className="button button--ghost button--small" onClick={reset}>
+                <button type="button" className="button button--ghost button--small" onClick={goBack}>
                   Back
                 </button>
                 <PaperSizePicker value={paper} onChange={setPaper} reportOnly inline />
@@ -382,6 +448,8 @@ export default function Gstr1FilingPage() {
             className="input"
             type="date"
             value={period.fromDate}
+            aria-invalid={Boolean(periodError)}
+            aria-describedby={periodError ? 'gstr1-period-error' : undefined}
             onChange={(e) => changePeriod({ ...period, fromDate: e.target.value })}
           />
         </div>
@@ -392,11 +460,14 @@ export default function Gstr1FilingPage() {
             className="input"
             type="date"
             value={period.toDate}
+            aria-invalid={Boolean(periodError)}
+            aria-describedby={periodError ? 'gstr1-period-error' : undefined}
             onChange={(e) => changePeriod({ ...period, toDate: e.target.value })}
           />
         </div>
       </ScopeBar>
 
+      {periodError ? <p id="gstr1-period-error" className="form-error" role="alert">{periodError}</p> : null}
       {companyGstinError ? <CompanyGstinCallout message={companyGstinError} /> : null}
       {missingHsnItems ? (
         <Gstr1MissingHsnPanel
@@ -431,24 +502,36 @@ export default function Gstr1FilingPage() {
         </section>
       ) : null}
 
-      {step === 'validate' && validation ? (
+      {step === 'validate' ? (
         <section className="content-grid content-grid--single">
           <article className="panel stack">
             <div className="panel__header">
               <div>
                 <p className="eyebrow">Step 2</p>
-                <h2 className="nav-panel__title">Validation results</h2>
+                <h2 ref={resultsHeading} className="nav-panel__title gstr1-results-title">Validation results</h2>
               </div>
-              <span
-                className={`status-chip ${
-                  validation.status === 'valid' ? 'status-chip--success' : 'status-chip--error'
-                }`}
-              >
-                {validation.status === 'valid' ? '✓ Valid' : '✕ Invalid'}
-              </span>
+              {validation ? (
+                <span
+                  className={`status-chip ${
+                    validation.status === 'valid' ? 'status-chip--success' : 'status-chip--error'
+                  }`}
+                >
+                  {validation.status === 'valid' ? '✓ Valid' : '✕ Invalid'}
+                </span>
+              ) : null}
             </div>
 
-            <Gstr1ValidationIssues errors={validation.errors} />
+            {validation ? (
+              <Gstr1ValidationIssues errors={validation.errors} />
+            ) : checkFailed ? (
+              <p className="form-error" role="alert">
+                Could not check your bills. Press Re-run validation to try again.
+              </p>
+            ) : (
+              <div className="empty-state" role="status">
+                Checking your bills for {formatDate(period.fromDate)} to {formatDate(period.toDate)}…
+              </div>
+            )}
           </article>
         </section>
       ) : null}
