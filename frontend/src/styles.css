@@ -12619,19 +12619,21 @@ a.ledger-chip:focus-visible {
 .gstr1-missing-hsn-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 0.9fr);
-  align-items: center;
+  align-items: start;
   gap: 4px 16px;
   padding: 6px 0;
   border-top: 1px solid rgb(var(--rgb-danger) / 0.18);
 }
 
 .gstr1-missing-hsn-row__name {
+  display: flex;
   min-width: 0;
+  min-height: 44px;
+  align-items: center;
 }
 
 .gstr1-missing-hsn-item-link {
   display: -webkit-box;
-  min-height: 44px;
   max-width: 100%;
   color: var(--accent);
   font-weight: 800;
@@ -12646,8 +12648,6 @@ a.ledger-chip:focus-visible {
 
 .gstr1-missing-hsn-item-name {
   display: block;
-  min-height: 44px;
-  padding-block: 10px;
   max-width: 100%;
   color: var(--text);
   overflow-wrap: anywhere;
@@ -12662,6 +12662,11 @@ a.ledger-chip:focus-visible {
 }
 
 .gstr1-missing-hsn-show {
+  min-height: 44px;
+  align-self: flex-start;
+}
+
+.gstr1-missing-hsn-check {
   min-height: 44px;
   align-self: flex-start;
 }
