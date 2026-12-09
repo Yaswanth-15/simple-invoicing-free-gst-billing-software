@@ -130,6 +130,10 @@ describe('line values', () => {
 
     expect(challanLineTaxText(savedLine, changedCatalogueProduct)).toBe('HSN 1006 · GST 18%');
     expect(challanLineTaxText({ ...savedLine, productId: '9' }, changedCatalogueProduct)).toBe('HSN 1006 · GST 18%');
+    expect(challanLineTaxText({ ...savedLine, savedHsn: null }, changedCatalogueProduct))
+      .toBe('HSN 8516 · GST 18%');
+    expect(challanLineTaxText({ ...savedLine, savedHsn: null }, { hsn_sac: null, gst_rate: 5 }))
+      .toBe('HSN — · GST 18%');
     expect(challanLineTaxText({ ...savedLine, productId: '4' }, { hsn_sac: '4820', gst_rate: 12 }))
       .toBe('HSN 4820 · GST 12%');
     expect(challanLineTaxText({ productId: '4' }, { hsn_sac: null, gst_rate: 5 }))
