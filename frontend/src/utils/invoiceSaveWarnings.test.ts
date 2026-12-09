@@ -19,7 +19,7 @@ describe('invoiceSaveWarningMessage', () => {
       'Item E: 6.99% is not a GST rate.',
     ];
     expect(invoiceSaveWarningMessage(warnings)).toBe(
-      '⚠️ Item A: 17.99% is not a GST rate. ⚠️ Item B: 2% is not a GST rate. ⚠️ Item C: 99% is not a GST rate. ⚠️ and 2 more Check it with your supplier.',
+      '⚠️ Item A: 17.99% is not a GST rate. ⚠️ Item B: 2% is not a GST rate. ⚠️ Item C: 99% is not a GST rate. and 2 more. Check it with your supplier.',
     );
   });
 
