@@ -50,6 +50,7 @@ export default function Gstr1FilingPage() {
   // An export refused for the company GSTIN: shown with a link to fix it, not as a toast.
   const [companyGstinError, setCompanyGstinError] = useState('');
   const [missingHsnItems, setMissingHsnItems] = useState<MissingHsnExportItem[] | null>(null);
+  const [missingHsnHasOtherBlockingErrors, setMissingHsnHasOtherBlockingErrors] = useState(false);
   const [showAllMissingHsn, setShowAllMissingHsn] = useState(false);
   const [checkingMissingHsn, setCheckingMissingHsn] = useState(false);
   const [paper, setPaper, requestPaper] = usePaperChoice(true);
