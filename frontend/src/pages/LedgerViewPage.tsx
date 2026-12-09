@@ -1335,7 +1335,7 @@ export default function LedgerViewPage() {
             setPreviewInvoice(createdInvoice);
             setRefreshKey((k) => k + 1);
             setError('');
-            setSuccess(warningMsg ?? msg);
+            setSuccess([msg, warningMsg].filter(Boolean).join(' '));
           }}
           onError={(msg) => setError(msg)}
         />
