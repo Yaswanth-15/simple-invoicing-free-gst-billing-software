@@ -800,6 +800,7 @@ export default function LedgerViewPage() {
       <StatusToasts
         error={error}
         success={success}
+        successDurationMs={success.includes('⚠️') ? 10_000 : undefined}
         onClearError={() => setError('')}
         onClearSuccess={() => setSuccess('')}
       />
