@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'vitest';
 import type { Gstr1ValidationError } from '../types/api';
-import { groupMissingHsnExportItems, missingHsnExportToast } from './gstr1MissingHsn';
+import {
+  getHttpStatusCode,
+  groupMissingHsnExportItems,
+  hasOtherBlockingGstr1Errors,
+  missingHsnExportPanelState,
+  missingHsnExportToast,
+} from './gstr1MissingHsn';
 
 function missing(
   productId: number | null,
@@ -73,5 +79,47 @@ describe('missingHsnExportToast', () => {
 
   test('uses plural wording for multiple items', () => {
     expect(missingHsnExportToast(5)).toBe('GSTR-1 not exported: 5 items need an HSN/SAC code.');
+  });
+});
+
+describe('missing-HSN export refusal handling', () => {
+  const otherError: Gstr1ValidationError = {
+    invoice_number: 'INV-1',
+    field: 'Buyer GSTIN',
+    message: 'Invalid buyer GSTIN',
+    severity: 'error',
+    code: 'invalid_buyer_gstin',
+  };
+
+  test('extracts HTTP status defensively from Axios-like errors', () => {
+    expect(getHttpStatusCode({ response: { status: 400 } })).toBe(400);
+    expect(getHttpStatusCode({ response: { status: '400' } })).toBeNull();
+    expect(getHttpStatusCode(new Error('timeout'))).toBeNull();
+  });
+
+  test('shows the panel only for a 400 refusal with missing HSN rows', () => {
+    expect(missingHsnExportPanelState(400, [missing(7, 'Widget', 'INV-1')])).toEqual({
+      items: [{
+        key: 'product:7',
+        productId: 7,
+        itemName: 'Widget',
+        invoiceNumbers: ['INV-1'],
+      }],
+      hasOtherBlockingErrors: false,
+    });
+  });
+
+  test('retains a visible flag when other blocking errors accompany missing HSN rows', () => {
+    const errors = [missing(7, 'Widget', 'INV-1'), otherError];
+    expect(hasOtherBlockingGstr1Errors(errors)).toBe(true);
+    expect(missingHsnExportPanelState(400, errors)?.hasOtherBlockingErrors).toBe(true);
+  });
+
+  test.each([null, 0, 401, 500])('does not open the panel for HTTP status %s', (status) => {
+    expect(missingHsnExportPanelState(status, [missing(7, 'Widget', 'INV-1')])).toBeNull();
+  });
+
+  test('does not open the panel when validation has no missing-HSN rows', () => {
+    expect(missingHsnExportPanelState(400, [otherError])).toBeNull();
   });
 });
