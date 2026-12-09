@@ -527,7 +527,7 @@ class InvoiceProcessor:
         product_ids = {item.product_id for item in items if item.product_id is not None}
         product_names = dict(
             db.query(Product.id, Product.name)
-            .filter(Product.company_id == company.id, Product.id.in_(product_ids))
+            .filter(company_scope(Product.company_id, company.id), Product.id.in_(product_ids))
             .all()
         ) if product_ids else {}
 
