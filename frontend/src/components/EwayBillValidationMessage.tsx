@@ -20,7 +20,7 @@ export function EwayBillValidationMessage({
       {error.product_name} has no HSN code. Add it in{' '}
       <Link
         to={`/catalogue?q=${encodeURIComponent(error.product_name)}`}
-        className="link-button link-button--tap"
+        className="link-button eway-bill-validation-message__catalogue-link"
         onClick={onClose}
       >
         Catalogue
