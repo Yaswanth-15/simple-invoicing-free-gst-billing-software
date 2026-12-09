@@ -49,3 +49,36 @@ export function missingHsnExportToast(count: number): string {
     ? 'GSTR-1 not exported: 1 item needs an HSN/SAC code.'
     : `GSTR-1 not exported: ${count} items need an HSN/SAC code.`;
 }
+
+/** HTTP status from an Axios-like error, without coupling this helper to Axios. */
+export function getHttpStatusCode(error: unknown): number | null {
+  if (!error || typeof error !== 'object') return null;
+  const response = (error as { response?: unknown }).response;
+  if (!response || typeof response !== 'object') return null;
+  const status = (response as { status?: unknown }).status;
+  return typeof status === 'number' ? status : null;
+}
+
+/** Whether validation found a blocking error other than a missing HSN/SAC code. */
+export function hasOtherBlockingGstr1Errors(errors: Gstr1ValidationError[]): boolean {
+  return errors.some((error) => error.severity === 'error' && error.code !== 'missing_hsn');
+}
+
+export type MissingHsnExportPanelState = {
+  items: MissingHsnExportItem[];
+  hasOtherBlockingErrors: boolean;
+};
+
+/**
+ * The export checklist is only a recovery path for a 400 refusal. Keep other
+ * blocking validation errors visible alongside the missing-HSN checklist.
+ */
+export function missingHsnExportPanelState(
+  exportStatus: number | null,
+  errors: Gstr1ValidationError[],
+): MissingHsnExportPanelState | null {
+  if (exportStatus !== 400) return null;
+  const items = groupMissingHsnExportItems(errors);
+  if (items.length === 0) return null;
+  return { items, hasOtherBlockingErrors: hasOtherBlockingGstr1Errors(errors) };
+}
