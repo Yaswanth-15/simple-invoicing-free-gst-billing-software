@@ -160,17 +160,19 @@ function parseNumber(value: string): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-/** Quantity times rate for one line, to the paisa. The price falls back to the product's. */
+/** Shows saved tax details for an unchanged product, falling back to its current HSN when absent. */
 export function challanLineTaxText(
   line: Pick<ChallanLineForm, 'productId' | 'savedProductId' | 'savedHsn' | 'savedGstRate'>,
   product: Pick<Product, 'hsn_sac' | 'gst_rate'> | undefined,
 ): string {
   if (line.savedProductId && line.productId === line.savedProductId) {
-    return `HSN ${line.savedHsn || '—'} · GST ${line.savedGstRate ?? '—'}%`;
+    const hsn = line.savedHsn || product?.hsn_sac || '—';
+    return `HSN ${hsn} · GST ${line.savedGstRate ?? '—'}%`;
   }
   return product ? `HSN ${product.hsn_sac || '—'} · GST ${product.gst_rate}%` : 'HSN — · GST —';
 }
 
+/** Quantity times rate for one line, to the paisa. The price falls back to the product's. */
 export function challanLineTaxable(
   line: Pick<ChallanLineForm, 'quantity' | 'unitPrice'>,
   product: Pick<Product, 'price'> | undefined,
