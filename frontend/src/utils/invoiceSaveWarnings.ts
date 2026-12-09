@@ -19,7 +19,7 @@ export function invoiceSaveWarningMessage(
   const otherWarnings = warnings.filter((warning) => warning && warning !== OUTSIDE_ACTIVE_FY);
   messages.push(...otherWarnings.slice(0, 3).map((warning) => `⚠️ ${warning}`));
   if (otherWarnings.length > 3) {
-    messages.push(`⚠️ and ${otherWarnings.length - 3} more`);
+    messages.push(`and ${otherWarnings.length - 3} more.`);
   }
   if (otherWarnings.length > 0) {
     messages.push('Check it with your supplier.');
