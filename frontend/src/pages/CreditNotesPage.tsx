@@ -19,6 +19,10 @@ import useDebouncedValue from '../hooks/useDebouncedValue';
 import { focusAfterCancelDialog } from '../utils/creditNoteCancelFocus';
 import CreditNotesList from './credit-notes/CreditNotesList';
 import CreditNoteSerialPicker from './credit-notes/CreditNoteSerialPicker';
+import { fetchLedgerById, fetchProductById } from '../features/invoices/api';
+import { useLineProductFetch } from './invoices/lineProducts';
+import { billProductsToFetch, keepFetched, ledgersToFetch, withLedgers, withProducts } from './credit-notes/fetchMissingNames';
+import { withLedger } from '../utils/typedLedgerMatch';
 import { serialQueryKeys } from '../features/serials/queryKeys';
 import {
   isSerialReturnLine,
@@ -73,6 +77,50 @@ function createQuantityKey(invoiceId: number, invoiceItemId: number) {
   return `${invoiceId}:${invoiceItemId}`;
 }
 
+export function clearInvoiceSearchParam(searchParams: URLSearchParams): URLSearchParams {
+  if (!searchParams.has('invoice')) return searchParams;
+  const next = new URLSearchParams(searchParams);
+  next.delete('invoice');
+  return next;
+}
+
+export function preloadedInvoiceIds(invoice: Pick<Invoice, 'id' | 'status'>): number[] {
+  return invoice.status === 'active' ? [invoice.id] : [];
+}
+
+export function nextCreditNoteSearchParams(
+  searchParams: URLSearchParams,
+  {
+    formOpen,
+    invoicePreloading,
+    selectedLedgerId,
+    selectedInvoiceIds,
+  }: {
+    formOpen: boolean;
+    invoicePreloading: boolean;
+    selectedLedgerId: string;
+    selectedInvoiceIds: number[];
+  },
+): URLSearchParams | null {
+  if (!selectedLedgerId || !formOpen || invoicePreloading) return null;
+  const currentLedgerId = searchParams.get('ledger') || '';
+  const currentInvoiceId = searchParams.get('invoice') || '';
+  const nextInvoiceId = selectedInvoiceIds.length === 1 ? String(selectedInvoiceIds[0]) : '';
+
+  if (currentLedgerId === selectedLedgerId && currentInvoiceId === nextInvoiceId) {
+    return null;
+  }
+
+  const nextParams = new URLSearchParams(searchParams);
+  nextParams.set('ledger', selectedLedgerId);
+  if (nextInvoiceId) {
+    nextParams.set('invoice', nextInvoiceId);
+  } else {
+    nextParams.delete('invoice');
+  }
+  return nextParams;
+}
+
 export default function CreditNotesPage() {
   const companyHasInvoice = useCompanyHasInvoice();
   const navigate = useNavigate();
@@ -116,6 +164,14 @@ export default function CreditNotesPage() {
   const [dateError, setDateError] = useState<string | null>(null);
 
   const [loadingBootstrap, setLoadingBootstrap] = useState(true);
+  const [invoicePreloading, setInvoicePreloading] = useState(Boolean(queryInvoiceId));
+  // Refs let the preload effect read the current direction and update search
+  // params without listing them in its deps (which would re-fetch on URL
+  // updates or manual tab switches).
+  const directionRef = useRef(direction);
+  directionRef.current = direction;
+  const setSearchParamsRef = useRef(setSearchParams);
+  setSearchParamsRef.current = setSearchParams;
   const [loadingCreditNotes, setLoadingCreditNotes] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -257,8 +313,10 @@ export default function CreditNotesPage() {
         if (cancelled) return;
 
         setCompany(companyRes.data);
-        setLedgers(ledgersRes.data.items);
-        setProducts(productsRes.data.items);
+        // Keep a customer or item already fetched by id or found by search (#1635):
+        // this load runs again when the direction tab changes.
+        setLedgers((current) => keepFetched(ledgersRes.data.items, current));
+        setProducts((current) => keepFetched(productsRes.data.items, current));
         setAllInvoices(invoicesRes.data.items);
 
         // This load runs again when the voucher type changes; keep the ledger
@@ -284,7 +342,10 @@ export default function CreditNotesPage() {
   }, [fetchInvoices]);
 
   useEffect(() => {
-    if (!queryInvoiceId) return;
+    if (!queryInvoiceId) {
+      setInvoicePreloading(false);
+      return;
+    }
     let cancelled = false;
 
     (async () => {
@@ -295,13 +356,23 @@ export default function CreditNotesPage() {
         if (invoiceRes.data.ledger_id) {
           // Landing on a purchase invoice should open the Purchase tab, not
           // leave the user on Sales staring at an empty invoice list.
-          setDirection(invoiceRes.data.voucher_type === 'purchase' ? 'inward' : 'outward');
+          const nextDirection: CreditNoteDirection =
+            invoiceRes.data.voucher_type === 'purchase' ? 'inward' : 'outward';
+          if (directionRef.current !== nextDirection) {
+            setLoadingBootstrap(true);
+          }
+          setDirection(nextDirection);
           setSelectedLedgerId(String(invoiceRes.data.ledger_id));
-          setSelectedInvoiceIds([invoiceRes.data.id]);
+          setSelectedInvoiceIds(preloadedInvoiceIds(invoiceRes.data));
         }
       } catch (err) {
         if (!cancelled) {
           setError(getApiErrorMessage(err, 'Unable to preload invoice for credit note creation'));
+          setSearchParamsRef.current(clearInvoiceSearchParam, { replace: true });
+        }
+      } finally {
+        if (!cancelled) {
+          setInvoicePreloading(false);
         }
       }
     })();
@@ -395,10 +466,30 @@ export default function CreditNotesPage() {
     ));
   }, [allInvoices, expectedVoucherType, selectedLedgerId]);
 
+  /* Past the first 500 products or customers, a bill item or a note's customer is not in
+     the lists above and showed as "Product #<id>" / "Customer #<id>". Fetch each missing
+     one by id and add it to the same list, the way the invoice composer does (#1635).
+     The number shows until the answer arrives, and stays if the fetch fails. The fetched
+     ledgers also serve the note preview phone number and the cancel question below. */
+  const missingBillProductIds = billProductsToFetch(!loadingBootstrap, products, filteredInvoices);
+  useLineProductFetch(missingBillProductIds, fetchProductById, (fetched) => {
+    setProducts((current) => withProducts(current, fetched));
+  });
+  const missingLedgerIds = ledgersToFetch(!loadingBootstrap, ledgers, [
+    ...creditNotes.map((note) => note.ledger_id),
+    Number(selectedLedgerId),
+    previewCreditNote?.ledger_id ?? 0,
+    cancelTarget?.ledger_id ?? 0,
+  ]);
+  useLineProductFetch(missingLedgerIds, fetchLedgerById, (fetched) => {
+    setLedgers((current) => withLedgers(current, fetched));
+  });
+
   useEffect(() => {
-    // Until the invoices have loaded every selection would look stale, which
-    // dropped the invoice a deep link had just picked.
-    if (!selectedLedgerId || loadingBootstrap) return;
+    // Until both the invoice list and any deep-linked invoice preload have
+    // finished, selections would either look stale or miss pruning once the
+    // list settles (e.g. a cancelled bill).
+    if (!selectedLedgerId || loadingBootstrap || invoicePreloading) return;
 
     setSelectedInvoiceIds((current) => current.filter((invoiceId) =>
       filteredInvoices.some((invoice) => invoice.id === invoiceId)
@@ -421,27 +512,19 @@ export default function CreditNotesPage() {
       );
       return Object.fromEntries(Object.entries(current).filter(([key]) => allowedKeys.has(key)));
     });
-  }, [filteredInvoices, loadingBootstrap, selectedLedgerId]);
+  }, [filteredInvoices, invoicePreloading, loadingBootstrap, selectedLedgerId]);
 
   useEffect(() => {
-    if (!selectedLedgerId || !formOpen) return;
-    const currentLedgerId = searchParams.get('ledger') || '';
-    const currentInvoiceId = searchParams.get('invoice') || '';
-    const nextInvoiceId = selectedInvoiceIds.length === 1 ? String(selectedInvoiceIds[0]) : '';
-
-    if (currentLedgerId === selectedLedgerId && currentInvoiceId === nextInvoiceId) {
-      return;
+    const nextParams = nextCreditNoteSearchParams(searchParams, {
+      formOpen,
+      invoicePreloading,
+      selectedLedgerId,
+      selectedInvoiceIds,
+    });
+    if (nextParams) {
+      setSearchParams(nextParams, { replace: true });
     }
-
-    const nextParams = new URLSearchParams(searchParams);
-    nextParams.set('ledger', selectedLedgerId);
-    if (nextInvoiceId) {
-      nextParams.set('invoice', nextInvoiceId);
-    } else {
-      nextParams.delete('invoice');
-    }
-    setSearchParams(nextParams, { replace: true });
-  }, [formOpen, searchParams, selectedInvoiceIds, selectedLedgerId, setSearchParams]);
+  }, [formOpen, invoicePreloading, searchParams, selectedInvoiceIds, selectedLedgerId, setSearchParams]);
 
   const selectedInvoiceMap = useMemo(() => new Set(selectedInvoiceIds), [selectedInvoiceIds]);
 
@@ -615,9 +698,11 @@ export default function CreditNotesPage() {
     setSelectedLedgerId('');
   }
 
-  function handleLedgerChange(nextLedgerId: string) {
+  function handleLedgerChange(nextLedgerId: string, ledger?: Ledger) {
     const back = nextLedgerId !== '' && nextLedgerId === unpickedLedgerRef.current;
     unpickedLedgerRef.current = '';
+    // Keep what the search found: a customer past the first 500 is not in the list (#1635).
+    if (ledger) setLedgers((current) => withLedger(current, ledger));
     setSelectedLedgerId(nextLedgerId);
     /* Escape, or the same name typed back: the invoices and amounts chosen for that customer stay. */
     if (back) return;

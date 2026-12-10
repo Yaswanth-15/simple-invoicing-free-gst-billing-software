@@ -317,6 +317,10 @@ class Gstr1ValidationError(BaseModel):
     field: str
     message: str
     severity: str = "error"  # "error" | "warning"
+    # Machine-readable identity for grouping missing-HSN export issues (#1592).
+    product_id: int | None = None
+    item_name: str | None = None
+    code: str | None = None
 
 
 class Gstr1ValidationResult(BaseModel):

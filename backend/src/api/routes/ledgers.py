@@ -2996,14 +2996,18 @@ def gstr1_validate(
 
         # HSN checks
         for item in inv.items:
-            product_name = product_names.get(item.product_id, "").strip() or "an unnamed item"
+            product_name = product_names.get(item.product_id, "").strip() or (item.description or "").strip() or "an unnamed item"
             hsn_err = _validate_hsn(item.hsn_sac)
             if hsn_err:
+                is_missing_hsn = hsn_err == "Missing HSN"
                 errors.append(Gstr1ValidationError(
                     invoice_number=inv_num,
                     field=f"HSN ({product_name})",
                     message=hsn_err,
                     severity="error",
+                    product_id=item.product_id if is_missing_hsn else None,
+                    item_name=product_name if is_missing_hsn else None,
+                    code="missing_hsn" if is_missing_hsn else None,
                 ))
 
             off_list = _hsn_off_gst_list(item.hsn_sac)

@@ -1110,6 +1110,9 @@ export type Gstr1ValidationError = {
   field: string;
   message: string;
   severity: 'error' | 'warning';
+  product_id?: number | null;
+  item_name?: string | null;
+  code?: string | null;
 };
 
 export type Gstr1ValidationResult = {
@@ -1548,7 +1551,7 @@ export type DashboardMetrics = {
 };
 
 /** What a public share link can point at. */
-export type ShareResourceType = 'invoice' | 'ledger_statement' | 'payment' | 'credit_note' | 'quotation';
+export type ShareResourceType = 'invoice' | 'ledger_statement' | 'payment' | 'credit_note' | 'quotation' | 'sales_report';
 
 /**
  * A public, tokenised URL for one document, handed to a customer over WhatsApp.
@@ -1566,6 +1569,8 @@ export type ShareLink = {
   resource_id: number;
   from_date: string | null;
   to_date: string | null;
+  /** Sales reports only: `all`, `paid` or `unpaid`. */
+  status_filter?: string | null;
   view_count: number;
   last_viewed_at: string | null;
   created_at: string;
