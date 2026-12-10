@@ -213,13 +213,13 @@ def test_mixed_goods_and_uncoded_line_only_reports_the_missing_hsn():
         5: Product(id=5, name="Widget", sku="WID-1"),
         6: Product(id=6, name="Loose Fittings", sku="LF-1"),
     }
-
     errors = validate_invoice(challan, challan.items, products)
-
     assert len(errors) == 1
     assert errors[0].field == "item_2_hsn"
     assert errors[0].message == "Loose Fittings has no HSN code. Add it in Catalogue"
     assert not any("only has services" in error.message for error in errors)
+
+
 
 
 def test_services_only_challan_says_challan():
@@ -311,3 +311,12 @@ def test_challan_number_falls_back_to_the_id_in_the_file():
     challan = make_challan(number="")
     bill = generate_eway_bill_json(challan, challan.items, {5: PRODUCT}, valid_form(challan))["billLists"][0]
     assert bill["docNo"] == "7"
+
+
+def test_hindi_only_names_block_a_challan_too():
+    challan = make_challan()
+    product = Product(id=5, name="चावल बासमती", sku="W", hsn_sac="84713010", price=100, gst_rate=18, unit="Pieces")
+    item_errors = validate_invoice(challan, challan.items, {5: product})
+    assert [e.field for e in item_errors] == ["item_1_name"]
+    form_errors = validate_form_data(valid_form(challan, buyer_trade_name="शर्मा ट्रेडर्स"), document_type="CHL")
+    assert [e.field for e in form_errors] == ["buyer_trade_name"]
